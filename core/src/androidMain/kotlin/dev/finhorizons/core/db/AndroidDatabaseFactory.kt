@@ -2,25 +2,30 @@ package dev.finhorizons.core.db
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import java.io.File
 
 object AndroidDatabaseFactory {
     const val DEFAULT_NAME = "finhorizons.db"
 
-    fun create(context: Context, name: String = DEFAULT_NAME, backupDir: String? = null): AppDatabase {
+    fun create(context: Context, name: String = DEFAULT_NAME, backupDir: String? = null): AppDatabase =
+        createWithDriver(context, name, backupDir).first
+
+    fun createWithDriver(context: Context, name: String = DEFAULT_NAME, backupDir: String? = null): Pair<AppDatabase, SqlDriver> {
         val path = context.getDatabasePath(name).absolutePath
         val version = readVersion(path)
-        return when {
+        val driver: SqlDriver = when {
             version > AppDatabase.Schema.version ->
-                AppDatabase(ReadOnlyDriver(AndroidSqliteDriver(NoOpSchema, context, name)))
+                ReadOnlyDriver(AndroidSqliteDriver(NoOpSchema, context, name))
             version == 0L && isLegacyFile(path) -> {
                 DatabaseOpener.backup(path, backupDir)
                 setVersion(path, 1L)
-                AppDatabase(AndroidSqliteDriver(AppDatabase.Schema, context, name))
+                AndroidSqliteDriver(AppDatabase.Schema, context, name)
             }
-            else -> AppDatabase(AndroidSqliteDriver(AppDatabase.Schema, context, name))
+            else -> AndroidSqliteDriver(AppDatabase.Schema, context, name)
         }
+        return AppDatabase(driver) to driver
     }
 
     private fun readVersion(path: String): Long {

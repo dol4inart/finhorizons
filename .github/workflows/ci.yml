@@ -44,5 +44,5 @@ jobs:
         with:
           gradle-version: 8.14
 
-      - name: Core unit tests + detekt
-        run: gradle :core:desktopTest :core:detekt --stacktrace
+      - name: Tests, detekt, debug APK, desktop compile
+        run: gradle :core:desktopTest :core:detekt :ui-shared:detekt :app-android:assembleDebug :app-desktop:compileKotlin --stacktrace

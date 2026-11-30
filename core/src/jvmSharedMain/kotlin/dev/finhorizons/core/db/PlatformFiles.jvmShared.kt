@@ -15,4 +15,14 @@ actual object PlatformFiles {
     }
 
     actual fun nowIso(): String = Instant.now().toString()
+
+    actual fun writeBytesAtomic(path: String, bytes: ByteArray) {
+        val tmp = File("$path.tmp")
+        tmp.writeBytes(bytes)
+        val dst = File(path)
+        if (dst.exists()) dst.delete()
+        tmp.renameTo(dst)
+    }
+
+    actual fun readBytes(path: String): ByteArray = File(path).readBytes()
 }

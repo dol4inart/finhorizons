@@ -1,0 +1,202 @@
+package dev.finhorizons.ui.viewmodel
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.finhorizons.core.db.DatabaseOpener
+import dev.finhorizons.core.db.PlatformFiles
+import dev.finhorizons.core.finance.FinanceEngine
+import dev.finhorizons.core.finance.RuFormats
+import dev.finhorizons.core.io.ExportService
+import dev.finhorizons.core.model.Article
+import dev.finhorizons.core.model.ArticleKind
+import dev.finhorizons.core.model.CheckPoint
+import dev.finhorizons.core.model.Entry
+import dev.finhorizons.core.model.EntryView
+import dev.finhorizons.core.model.Money
+import dev.finhorizons.core.model.PillowOp
+import dev.finhorizons.core.model.RecurringPeriod
+import dev.finhorizons.core.model.RecurringRule
+import dev.finhorizons.core.model.Settings
+import dev.finhorizons.core.repo.CoreRepository
+import dev.finhorizons.ui.PlatformActions
+import kotlinx.datetime.Clock
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+
+class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
+    var repo by mutableStateOf(initialRepo)
+        private set
+
+    var settings by mutableStateOf(repo.settings())
+        private set
+    val entries = mutableStateListOf<EntryView>()
+    val checks = mutableStateListOf<CheckPoint>()
+    val articles = mutableStateListOf<Article>()
+    val pillowOps = mutableStateListOf<PillowOp>()
+    val recurring = mutableStateListOf<RecurringRule>()
+
+    init {
+        reload()
+    }
+
+    fun reload() {
+        settings = repo.settings()
+        entries.clear()
+        entries.addAll(repo.entries())
+        checks.clear()
+        checks.addAll(repo.checks())
+        articles.clear()
+        articles.addAll(repo.articles())
+        pillowOps.clear()
+        pillowOps.addAll(repo.pillowOps())
+        recurring.clear()
+        recurring.addAll(repo.recurringRules())
+    }
+
+    fun replaceRepo(newRepo: CoreRepository) {
+        repo = newRepo
+        reload()
+    }
+
+    val startK: Long get() = settings.startBalanceK
+    val entryList: List<Entry> get() = entries.map { it.entry }
+    val timeline get() = FinanceEngine.timeline(startK, entryList)
+    val months get() = FinanceEngine.monthSummaries(startK, entryList)
+    val balanceByEntryId: Map<Long, Pair<Long, Long>>
+        get() = timeline.associate { it.entry.id to (it.balancePlanK to it.balanceEffK) }
+
+    fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
+
+    fun saveSettings(newSettings: Settings) {
+        repo.saveSettings(newSettings)
+        settings = newSettings
+    }
+
+    fun addEntry(
+        date: LocalDate,
+        name: String,
+        articleId: Long,
+        amountK: Long,
+        factK: Long?,
+        note: String,
+        group: String,
+    ) {
+        repo.insertEntry(date, name, articleId, amountK, factK, note, group, repo.nextSortOrder(date))
+        reload()
+    }
+
+    fun updateEntry(entry: Entry, name: String, articleId: Long, amountK: Long, factK: Long?, note: String, group: String, date: LocalDate) {
+        repo.updateEntry(entry.copy(name = name, articleId = articleId, amountK = amountK, factK = factK, note = note, group = group, date = date))
+        reload()
+    }
+
+    fun deleteEntry(id: Long) {
+        repo.deleteEntry(id)
+        reload()
+    }
+
+    fun setFact(id: Long, factK: Long?) {
+        repo.setFact(id, factK)
+        reload()
+    }
+
+    fun addArticle(name: String, kind: ArticleKind, temporal: Boolean, critical: Boolean) {
+        repo.insertArticle(name, kind, temporal, critical)
+        reload()
+    }
+
+    fun addCheck(date: LocalDate, title: String, note: String) {
+        repo.insertCheck(date, title, note)
+        reload()
+    }
+
+    fun deleteCheck(id: Long) {
+        repo.deleteCheck(id)
+        reload()
+    }
+
+    fun pillowBalanceK(): Long = pillowOps.sumOf { it.amountK }
+
+    fun pillowTransfer(date: LocalDate, amountK: Long, note: String) {
+        val articleId = repo.ensureArticle("Подушка", -amountK)
+        repo.insertPillowOp(date, amountK, note)
+        repo.insertEntry(date, "Подушка", articleId, -amountK, null, note, "", repo.nextSortOrder(date))
+        reload()
+    }
+
+    fun addRecurring(articleId: Long, name: String, amountK: Long, period: RecurringPeriod, everyN: Long, startDate: LocalDate, note: String) {
+        repo.insertRecurringRule(articleId, name, amountK, period, everyN, startDate, note)
+        reload()
+    }
+
+    fun ruleDates(rule: RecurringRule, from: LocalDate, to: LocalDate): List<LocalDate> {
+        val out = mutableListOf<LocalDate>()
+        var d = rule.startDate
+        var guard = 0
+        while (d <= to && guard < 10000) {
+            if (d >= from) out.add(d)
+            d = when (rule.period) {
+                RecurringPeriod.DAILY -> d.plus(rule.everyN.toInt(), DateTimeUnit.DAY)
+                RecurringPeriod.WEEKLY -> d.plus(rule.everyN.toInt(), DateTimeUnit.WEEK)
+                RecurringPeriod.BIWEEKLY -> d.plus(2 * rule.everyN.toInt(), DateTimeUnit.WEEK)
+                RecurringPeriod.MONTHLY, RecurringPeriod.N_MONTHS -> d.plus(rule.everyN.toInt(), DateTimeUnit.MONTH)
+                RecurringPeriod.YEARLY -> d.plus(rule.everyN.toInt(), DateTimeUnit.YEAR)
+            }
+            guard++
+        }
+        return out
+    }
+
+    fun proposals(): List<Pair<RecurringRule, LocalDate>> {
+        val today = today()
+        val horizonEnd = entries.maxOfOrNull { it.entry.date } ?: today
+        val from = maxOf(today, entries.minOfOrNull { it.entry.date } ?: today)
+        val existingKeys = entries.map { it.entry.date.toString() + "|" + it.articleName.trim().lowercase() }.toSet()
+        return recurring.flatMap { rule ->
+            ruleDates(rule, from, horizonEnd)
+                .filter { (it.toString() + "|" + rule.articleName.trim().lowercase()) !in existingKeys }
+                .map { rule to it }
+        }
+    }
+
+    fun confirmProposal(rule: RecurringRule, date: LocalDate) {
+        addEntry(date, rule.name, rule.articleId, rule.amountK, null, rule.note, "")
+    }
+
+    fun whatIf(date: LocalDate, deltaK: Long) = FinanceEngine.whatIf(startK, entryList, date, deltaK)
+
+    fun exportCsvBytes(): ByteArray = ExportService.buildCsv(startK, entries).toByteArray(Charsets.UTF_8)
+
+    fun exportXlsxBytes(): ByteArray = ExportService.buildXlsx(settings, entries)
+
+    fun exportCsvText(): String = ExportService.buildCsv(startK, entries)
+
+    fun shareDb() {
+        val path = platform.currentDbPath()
+        platform.shareBytes(PlatformFiles.readBytes(path), "finhorizons.sqlite", "application/x-sqlite3")
+    }
+
+    fun backupNow() {
+        DatabaseOpener.backup(platform.currentDbPath(), platform.defaultBackupDir())
+    }
+
+    suspend fun importDatabase(bytes: ByteArray): Boolean {
+        if (!DatabaseOpener.isSqliteFile(bytes.copyOfRange(0, minOf(100, bytes.size)))) return false
+        val path = platform.currentDbPath()
+        DatabaseOpener.backup(path, platform.defaultBackupDir())
+        PlatformFiles.writeBytesAtomic(path, bytes)
+        replaceRepo(platform.reopenDatabase())
+        return true
+    }
+
+    fun money(k: Long): String = Money.formatRu(k) + " ₽"
+
+    fun monthLabel(monthKey: String): String {
+        val parts = monthKey.split("-")
+        return RuFormats.monthLabel(LocalDate(parts[0].toInt(), parts[1].toInt(), 1))
+    }
+}

@@ -1,0 +1,462 @@
+package dev.finhorizons.ui.flow
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PlaylistAddCheck
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import dev.finhorizons.core.finance.FinanceEngine
+import dev.finhorizons.core.finance.RuFormats
+import dev.finhorizons.core.model.ArticleKind
+import dev.finhorizons.core.model.EntryView
+import dev.finhorizons.core.model.Money
+import dev.finhorizons.ui.strings.Strings
+import dev.finhorizons.ui.viewmodel.AppViewModel
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+
+enum class PeriodFilter { ALL, MONTH, WEEK }
+enum class ViewMode { DAYS, ARTICLES }
+
+private val factColor = Color(0xFFFFA07A)
+private val groupColors = mapOf(
+    "основной" to Color(0xFFFFF6C9),
+    "временный" to Color(0xFFFFA07A),
+    "прочее" to Color(0xFFE2EFDA),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FlowScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
+    var filter by remember { mutableStateOf(PeriodFilter.ALL) }
+    var viewMode by remember { mutableStateOf(ViewMode.DAYS) }
+    var editor by remember { mutableStateOf<EntryEditorState?>(null) }
+    var factFor by remember { mutableStateOf<EntryView?>(null) }
+    var whatIfOpen by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val today = vm.today()
+    val filtered = vm.entries.filter { view ->
+        when (filter) {
+            PeriodFilter.ALL -> true
+            PeriodFilter.MONTH -> RuFormats.monthKey(view.entry.date) == RuFormats.monthKey(today)
+            PeriodFilter.WEEK -> {
+                val dow = view.entry.date.dayOfWeek.ordinal
+                val weekStart = today.minus(dow, kotlinx.datetime.DateTimeUnit.DAY)
+                view.entry.date >= weekStart && view.entry.date <= weekStart.plus(6, kotlinx.datetime.DateTimeUnit.DAY)
+            }
+        }
+    }
+    val balances = vm.balanceByEntryId
+
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = { Text(Strings.t("flow")) },
+                actions = {
+                    IconButton(onClick = { whatIfOpen = true }) {
+                        Icon(Icons.Default.PlaylistAddCheck, contentDescription = Strings.t("what_if"))
+                    }
+                    var filterMenu by remember { mutableStateOf(false) }
+                    TextButton(onClick = { filterMenu = true }) {
+                        Text(
+                            when (filter) {
+                                PeriodFilter.ALL -> Strings.t("all_horizon")
+                                PeriodFilter.MONTH -> Strings.t("current_month")
+                                PeriodFilter.WEEK -> Strings.t("current_week")
+                            },
+                        )
+                    }
+                    androidx.compose.material3.DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+                        DropdownMenuItem(text = { Text(Strings.t("all_horizon")) }, onClick = { filter = PeriodFilter.ALL; filterMenu = false })
+                        DropdownMenuItem(text = { Text(Strings.t("current_month")) }, onClick = { filter = PeriodFilter.MONTH; filterMenu = false })
+                        DropdownMenuItem(text = { Text(Strings.t("current_week")) }, onClick = { filter = PeriodFilter.WEEK; filterMenu = false })
+                    }
+                    TextButton(onClick = { viewMode = if (viewMode == ViewMode.DAYS) ViewMode.ARTICLES else ViewMode.DAYS }) {
+                        Text(if (viewMode == ViewMode.DAYS) Strings.t("by_days") else Strings.t("by_articles"))
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { padding ->
+        Box(Modifier.padding(padding)) {
+            if (viewMode == ViewMode.DAYS) {
+                DaysView(
+                    vm = vm,
+                    entries = filtered,
+                    balances = balances,
+                    onAddForDate = { date -> editor = EntryEditorState(date = date) },
+                    onEntryClick = { view -> editor = EntryEditorState(entry = view) },
+                    onFactClick = { view -> factFor = view },
+                    onDelete = { view ->
+                        vm.deleteEntry(view.entry.id)
+                        scope.launch {
+                            val res = snackbarHostState.showSnackbar(Strings.t("deleted"), actionLabel = Strings.t("undo"))
+                            if (res == SnackbarResult.ActionPerformed) {
+                                vm.addEntry(view.entry.date, view.entry.name, view.entry.articleId, view.entry.amountK, view.entry.factK, view.entry.note, view.entry.group)
+                            }
+                        }
+                    },
+                )
+            } else {
+                ArticlesView(vm = vm, entries = filtered)
+            }
+        }
+    }
+
+    editor?.let { st ->
+        EntryEditorDialog(
+            vm = vm,
+            state = st,
+            onDismiss = { editor = null },
+            onSave = {
+                editor = null
+                vm.reload()
+            },
+        )
+    }
+    factFor?.let { view ->
+        FactDialog(vm = vm, view = view, onDismiss = { factFor = null })
+    }
+    if (whatIfOpen) {
+        WhatIfDialog(vm = vm, onDismiss = { whatIfOpen = false })
+    }
+}
+
+@Composable
+private fun DaysView(
+    vm: AppViewModel,
+    entries: List<EntryView>,
+    balances: Map<Long, Pair<Long, Long>>,
+    onAddForDate: (LocalDate) -> Unit,
+    onEntryClick: (EntryView) -> Unit,
+    onFactClick: (EntryView) -> Unit,
+    onDelete: (EntryView) -> Unit,
+) {
+    val byMonth = entries.groupBy { RuFormats.monthKey(it.entry.date) }.toSortedMap()
+    val months = vm.months.associateBy { it.month }
+    LazyColumn(Modifier.fillMaxSize()) {
+        byMonth.forEach { (monthKey, monthEntries) ->
+            item(key = "m-$monthKey") {
+                val summary = months[monthKey]
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(8.dp),
+                ) {
+                    Text(vm.monthLabel(monthKey), style = MaterialTheme.typography.titleMedium)
+                    if (summary != null) {
+                        Text(
+                            "${Strings.t("month_income")}: ${vm.money(summary.incomeEffK)} · ${Strings.t("month_expense")}: ${vm.money(summary.expenseEffK)} · ${Strings.t("month_end")}: ${vm.money(summary.endEffK)}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        val bottom = summary.bottomEff
+                        if (bottom != null) {
+                            Text(
+                                "${Strings.t("bottom")}: ${vm.money(bottom.valueK)} (${RuFormats.formatDate(bottom.date)} — ${bottom.cause})",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (bottom.valueK < 0) Color(0xFF9C0006) else MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
+                }
+            }
+            val byDay = monthEntries.groupBy { it.entry.date }.toSortedMap()
+            byDay.forEach { (date, dayEntries) ->
+                val dayChecks = vm.checks.filter { it.date == date }
+                item(key = "d-$date") {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("${RuFormats.formatDate(date)}, ${RuFormats.dayName(date)}", style = MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.width(8.dp))
+                        IconButton(onClick = { onAddForDate(date) }) {
+                            Icon(Icons.Default.Add, contentDescription = Strings.t("add_entry"))
+                        }
+                    }
+                }
+                dayChecks.forEach { check ->
+                    item(key = "c-${check.id}") {
+                        Text(
+                            "★ ${check.title}${if (check.note.isNotEmpty()) " — ${check.note}" else ""} (${RuFormats.formatDate(check.date)})",
+                            Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFFE2EFDA))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                items(dayEntries, key = { "e-${it.entry.id}" }) { view ->
+                    EntryRow(
+                        vm = vm,
+                        view = view,
+                        balances = balances[view.entry.id],
+                        onClick = { onEntryClick(view) },
+                        onFactClick = { onFactClick(view) },
+                        onDelete = { onDelete(view) },
+                    )
+                }
+            }
+        }
+        if (entries.isEmpty()) {
+            item { Text(Strings.t("empty"), Modifier.padding(16.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun EntryRow(
+    vm: AppViewModel,
+    view: EntryView,
+    balances: Pair<Long, Long>?,
+    onClick: () -> Unit,
+    onFactClick: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val e = view.entry
+    val hasFact = e.factK != null
+    val bg = when {
+        hasFact && vm.settings.highlightFact -> factColor
+        e.group in groupColors -> groupColors[e.group]!!
+        else -> Color.Transparent
+    }
+    var menu by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().background(bg).clickable { menu = true }.padding(horizontal = 8.dp, vertical = 6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text(e.name, style = MaterialTheme.typography.bodyMedium)
+                Text(view.articleName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                if (e.note.isNotEmpty()) Text(e.note, style = MaterialTheme.typography.bodySmall)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("${Strings.t("plan")}: ${vm.money(e.amountK)}  ${Strings.t("fact")}: ${if (hasFact) vm.money(e.factK!!) else "—"}", style = MaterialTheme.typography.bodySmall)
+                if (balances != null) {
+                    Text("${vm.money(balances.first)} / ${vm.money(balances.second)}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text(Strings.t("enter_fact")) }, onClick = { menu = false; onFactClick() })
+            DropdownMenuItem(text = { Text(Strings.t("edit_entry")) }, onClick = { menu = false; onClick() })
+            DropdownMenuItem(text = { Text(Strings.t("delete_entry")) }, onClick = { menu = false; onDelete() })
+        }
+    }
+}
+
+@Composable
+private fun ArticlesView(vm: AppViewModel, entries: List<EntryView>) {
+    val byMonth = entries.groupBy { RuFormats.monthKey(it.entry.date) }.toSortedMap()
+    LazyColumn(Modifier.fillMaxSize()) {
+        byMonth.forEach { (monthKey, monthEntries) ->
+            item(key = "m-$monthKey") {
+                Text(vm.monthLabel(monthKey), Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(8.dp), style = MaterialTheme.typography.titleMedium)
+            }
+            val byArticle = monthEntries.groupBy { it.articleName }.toSortedMap()
+            byArticle.forEach { (article, list) ->
+                item(key = "a-$monthKey-$article") {
+                    val planSum = list.sumOf { it.entry.amountK }
+                    val factSum = list.sumOf { it.entry.factK ?: it.entry.amountK }
+                    Text(
+                        "$article — ${Strings.t("plan")}: ${vm.money(planSum)}, ${Strings.t("fact")}: ${vm.money(factSum)} (${list.size})",
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+        if (entries.isEmpty()) item { Text(Strings.t("empty"), Modifier.padding(16.dp)) }
+    }
+}
+
+data class EntryEditorState(
+    val entry: EntryView? = null,
+    val date: LocalDate = LocalDate(2000, 1, 1),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -> Unit, onSave: () -> Unit) {
+    val existing = state.entry
+    var dateText by remember { mutableStateOf(if (existing != null) RuFormats.formatDate(existing.entry.date) else RuFormats.formatDate(state.date)) }
+    var name by remember { mutableStateOf(existing?.entry?.name ?: "") }
+    var articleExpanded by remember { mutableStateOf(false) }
+    var selectedArticle by remember { mutableStateOf(existing?.articleName ?: vm.articles.firstOrNull()?.name ?: "") }
+    var newArticle by remember { mutableStateOf("") }
+    var useNewArticle by remember { mutableStateOf(false) }
+    var planText by remember { mutableStateOf(existing?.let { Money.formatRu(it.entry.amountK) } ?: "") }
+    var factText by remember { mutableStateOf(existing?.entry?.factK?.let { Money.formatRu(it) } ?: "") }
+    var note by remember { mutableStateOf(existing?.entry?.note ?: "") }
+    var groupExpanded by remember { mutableStateOf(false) }
+    var group by remember { mutableStateOf(existing?.entry?.group ?: "") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (existing == null) Strings.t("add_entry") else Strings.t("edit_entry")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = dateText, onValueChange = { dateText = it }, label = { Text(Strings.t("date")) }, singleLine = true)
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(Strings.t("name")) }, singleLine = true)
+                ExposedDropdownMenuBox(expanded = articleExpanded, onExpandedChange = { articleExpanded = it }) {
+                    OutlinedTextField(
+                        value = if (useNewArticle) newArticle else selectedArticle,
+                        onValueChange = { if (useNewArticle) newArticle = it },
+                        label = { Text(Strings.t("article")) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = articleExpanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(),
+                    )
+                    androidx.compose.material3.DropdownMenu(expanded = articleExpanded, onDismissRequest = { articleExpanded = false }) {
+                        vm.articles.forEach { a ->
+                            DropdownMenuItem(text = { Text(a.name) }, onClick = { selectedArticle = a.name; useNewArticle = false; articleExpanded = false })
+                        }
+                        DropdownMenuItem(
+                            text = { Text("+ ${Strings.t("new_article_name")}") },
+                            onClick = { useNewArticle = true; articleExpanded = false },
+                        )
+                    }
+                }
+                OutlinedTextField(value = planText, onValueChange = { planText = it }, label = { Text("${Strings.t("plan")}, ₽") }, singleLine = true)
+                OutlinedTextField(value = factText, onValueChange = { factText = it }, label = { Text("${Strings.t("fact")}, ₽ (${Strings.t("fact_zero_note")})") }, singleLine = true)
+                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text(Strings.t("note")) })
+                ExposedDropdownMenuBox(expanded = groupExpanded, onExpandedChange = { groupExpanded = it }) {
+                    OutlinedTextField(
+                        value = group,
+                        onValueChange = { group = it },
+                        label = { Text(Strings.t("group")) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupExpanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(),
+                    )
+                    androidx.compose.material3.DropdownMenu(expanded = groupExpanded, onDismissRequest = { groupExpanded = false }) {
+                        listOf("", "основной", "временный", "прочее").forEach { g ->
+                            DropdownMenuItem(text = { Text(g.ifEmpty { "—" }) }, onClick = { group = g; groupExpanded = false })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val date = RuFormats.parseDate(dateText) ?: state.date
+                val planK = Money.parseRu(planText) ?: 0L
+                val factK = Money.parseRu(factText)
+                val articleName = if (useNewArticle) newArticle else selectedArticle
+                val article = vm.articles.firstOrNull { it.name == articleName }
+                val articleId = article?.id ?: run {
+                    vm.addArticle(articleName, ArticleKind.fromAmount(planK), temporal = false, critical = false)
+                    vm.articles.first { it.name == articleName }.id
+                }
+                if (existing == null) {
+                    vm.addEntry(date, name, articleId, planK, factK, note, group)
+                } else {
+                    vm.updateEntry(existing.entry, name, articleId, planK, factK, note, group, date)
+                }
+                onSave()
+            }) { Text(Strings.t("save")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
+    )
+}
+
+@Composable
+fun FactDialog(vm: AppViewModel, view: EntryView, onDismiss: () -> Unit) {
+    var factText by remember { mutableStateOf(view.entry.factK?.let { Money.formatRu(it) } ?: "") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${Strings.t("enter_fact")}: ${view.entry.name}") },
+        text = {
+            OutlinedTextField(
+                value = factText,
+                onValueChange = { factText = it },
+                label = { Text("${Strings.t("fact")}, ₽ (${Strings.t("fact_zero_note")})") },
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                vm.setFact(view.entry.id, Money.parseRu(factText))
+                onDismiss()
+            }) { Text(Strings.t("save")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
+    )
+}
+
+@Composable
+fun WhatIfDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    var dateText by remember { mutableStateOf(RuFormats.formatDate(vm.today())) }
+    var amountText by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<dev.finhorizons.core.finance.WhatIfResult?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.t("what_if")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(Strings.t("what_if_hint"), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = dateText, onValueChange = { dateText = it }, label = { Text(Strings.t("date")) }, singleLine = true)
+                OutlinedTextField(value = amountText, onValueChange = { amountText = it }, label = { Text("± ₽") }, singleLine = true)
+                TextButton(onClick = {
+                    val d = RuFormats.parseDate(dateText) ?: vm.today()
+                    val delta = Money.parseRu(amountText) ?: 0L
+                    result = vm.whatIf(d, delta)
+                }) { Text(Strings.t("apply")) }
+                result?.let { r ->
+                    Column {
+                        val bp = r.bottomPlan
+                        val be = r.bottomEff
+                        if (bp != null) Text("${Strings.t("bottom")} ${Strings.t("plan")}: ${vm.money(bp.valueK)} (${RuFormats.formatDate(bp.date)})", color = if (bp.valueK < 0) Color(0xFF9C0006) else MaterialTheme.colorScheme.onSurface)
+                        if (be != null) Text("${Strings.t("bottom")} ${Strings.t("fact")}: ${vm.money(be.valueK)} (${RuFormats.formatDate(be.date)})", color = if (be.valueK < 0) Color(0xFF9C0006) else MaterialTheme.colorScheme.onSurface)
+                        r.months.forEach { m ->
+                            Text("${vm.monthLabel(m.month)}: ${Strings.t("month_end")} ${vm.money(m.endPlanK)} / ${vm.money(m.endEffK)}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(Strings.t("close")) } },
+    )
+}
