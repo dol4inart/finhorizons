@@ -1,7 +1,7 @@
 package dev.finhorizons.core.db
 
-import app.cash.sqldelight.SqlDriver
-import kotlinx.datetime.Clock
+import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlDriver
 
 object DatabaseOpener {
     const val sqliteMagic = "SQLite format 3"
@@ -14,30 +14,30 @@ object DatabaseOpener {
     }
 
     fun userVersion(driver: SqlDriver): Long =
-        driver.executeQuery(null, "PRAGMA user_version", 0) { cursor ->
-            cursor.next()
-            cursor.getLong(0) ?: 0L
-        }.executeAsOne()
+        driver.executeQuery(null, "PRAGMA user_version", { cursor ->
+            QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L)
+        }, 0).value
 
     fun isLegacyDatabase(driver: SqlDriver): Boolean {
         val tables = driver.executeQuery(
             null,
             "SELECT name FROM sqlite_master WHERE type='table'",
+            { cursor ->
+                val out = mutableListOf<String>()
+                while (cursor.next().value) out.add(cursor.getString(0)!!)
+                QueryResult.Value(out)
+            },
             0,
-        ) { cursor ->
-            val out = mutableListOf<String>()
-            while (cursor.next()) out.add(cursor.getString(0)!!)
-            out
-        }.executeAsList()
+        ).value
         if (!tables.contains("entries") || !tables.contains("meta")) return false
         val hasSchemaVersion = driver.executeQuery(
             null,
             "SELECT COUNT(*) FROM meta WHERE key = 'schema_version'",
+            { cursor ->
+                QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L)
+            },
             0,
-        ) { cursor ->
-            cursor.next()
-            cursor.getLong(0) ?: 0L
-        }.executeAsOne()
+        ).value
         return hasSchemaVersion > 0L
     }
 
@@ -55,7 +55,7 @@ object DatabaseOpener {
             AppDatabase.Schema.create(driver)
         } else if (version < AppDatabase.Schema.version) {
             backup(filePath, backupDir)
-            AppDatabase.Schema.migrate(driver, version.toInt(), AppDatabase.Schema.version)
+            AppDatabase.Schema.migrate(driver, version, AppDatabase.Schema.version)
         }
         return AppDatabase(driver)
     }
@@ -64,7 +64,7 @@ object DatabaseOpener {
         if (filePath == null || backupDir == null) return
         if (!PlatformFiles.fileExists(filePath)) return
         PlatformFiles.ensureDir(backupDir)
-        val stamp = Clock.System.now().toString()
+        val stamp = PlatformFiles.nowIso()
             .replace(":", "-")
             .replace(".", "-")
             .take(40)

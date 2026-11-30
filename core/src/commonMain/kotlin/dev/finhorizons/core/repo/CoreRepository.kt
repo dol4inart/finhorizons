@@ -19,7 +19,7 @@ class CoreRepository(private val db: AppDatabase) {
 
     val queries get() = db.appDatabaseQueries
 
-    fun <R> transaction(block: TransactionWithoutReturn.() -> R): R = db.transaction(block)
+    fun <R> transaction(block: TransactionWithoutReturn.() -> R): R = db.transactionWithResult { block() }
 
     fun meta(key: String): String? = queries.getMeta(key).executeAsOneOrNull()
 
