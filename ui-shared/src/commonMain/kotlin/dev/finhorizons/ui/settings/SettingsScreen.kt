@@ -142,7 +142,7 @@ fun SettingsScreen(
                     Button(onClick = { vm.shareDb() }, modifier = Modifier.fillMaxWidth()) { Text(Strings.t("share_db")) }
                     Button(onClick = {
                         scope.launch {
-                            val picked = vm.platform.pickBytes("application/x-sqlite3")
+                            val picked = vm.platform.pickBytes("*/*")
                             if (picked != null) {
                                 val ok = vm.importDatabase(picked.second)
                                 snackbarHostState.showSnackbar(Strings.t(if (ok) "import_db_done" else "import_db_bad"))

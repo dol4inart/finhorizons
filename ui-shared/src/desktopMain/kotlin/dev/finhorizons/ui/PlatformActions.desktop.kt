@@ -48,6 +48,11 @@ actual class PlatformActions(
 
     actual fun defaultBackupDir(): String = backupDir
 
+    actual fun closeDatabase() {
+        driver?.close()
+        driver = null
+    }
+
     actual fun reopenDatabase(): CoreRepository {
         driver?.close()
         val (db, drv) = DesktopDatabaseFactory.createWithDriver(dbPath, backupDir)

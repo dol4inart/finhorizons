@@ -203,6 +203,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     suspend fun importDatabase(bytes: ByteArray): Boolean {
         if (!DatabaseOpener.isSqliteFile(bytes.copyOfRange(0, minOf(100, bytes.size)))) return false
         val path = platform.currentDbPath()
+        platform.closeDatabase()
         DatabaseOpener.backup(path, platform.defaultBackupDir())
         PlatformFiles.writeBytesAtomic(path, bytes)
         replaceRepo(platform.reopenDatabase())

@@ -7,5 +7,6 @@ expect class PlatformActions {
     suspend fun pickBytes(mimeType: String): Pair<String, ByteArray>?
     fun currentDbPath(): String
     fun defaultBackupDir(): String
+    fun closeDatabase()
     fun reopenDatabase(): CoreRepository
 }
