@@ -3,9 +3,10 @@ package dev.finhorizons.ui.strings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.finhorizons.ui.systemLang
 
 object Strings {
-    var lang: String by mutableStateOf("ru")
+    var lang: String by mutableStateOf(systemLang())
 
     private val ru = mapOf(
         "app_name" to "Финансовые горизонты",

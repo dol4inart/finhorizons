@@ -4,6 +4,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import dev.finhorizons.ui.FinHorizonsApp
 import dev.finhorizons.ui.PlatformActions
+import dev.finhorizons.ui.strings.Strings
 import java.io.File
 
 fun main() = application {
@@ -12,7 +13,7 @@ fun main() = application {
     val dbPath = File(home, "finhorizons.db").absolutePath
     val backupDir = File(home, "backups").absolutePath
     val platform = PlatformActions(dbPath, backupDir)
-    Window(onCloseRequest = ::exitApplication, title = "Финансовые горизонты") {
+    Window(onCloseRequest = ::exitApplication, title = Strings.t("app_name")) {
         FinHorizonsApp(platform.initialRepo(), platform)
     }
 }
