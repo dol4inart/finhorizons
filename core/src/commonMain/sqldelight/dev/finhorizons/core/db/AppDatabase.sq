@@ -58,3 +58,100 @@ CREATE TABLE sync_meta(
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+selectAllArticles:
+SELECT * FROM articles ORDER BY sort_order, id;
+
+selectArticleById:
+SELECT * FROM articles WHERE id = :id;
+
+findArticleByName:
+SELECT * FROM articles WHERE name = :name;
+
+insertArticle:
+INSERT INTO articles(name, kind, temporal, critical, sort_order, hidden)
+VALUES(:name, :kind, :temporal, :critical, :sort_order, :hidden);
+
+updateArticle:
+UPDATE articles SET name = :name, kind = :kind, temporal = :temporal, critical = :critical, sort_order = :sort_order, hidden = :hidden
+WHERE id = :id;
+
+deleteArticle:
+DELETE FROM articles WHERE id = :id;
+
+selectAllEntries:
+SELECT e.id, e.date, e.name, e.article_id, e.amount, e.note, e.grp, e.sort_order, e.fact,
+       a.name AS article_name, a.kind AS article_kind
+FROM entries e JOIN articles a ON a.id = e.article_id
+ORDER BY e.date, e.sort_order, e.id;
+
+selectEntriesBetween:
+SELECT e.id, e.date, e.name, e.article_id, e.amount, e.note, e.grp, e.sort_order, e.fact,
+       a.name AS article_name, a.kind AS article_kind
+FROM entries e JOIN articles a ON a.id = e.article_id
+WHERE e.date >= :from AND e.date <= :to
+ORDER BY e.date, e.sort_order, e.id;
+
+insertEntry:
+INSERT INTO entries(date, name, article_id, amount, note, grp, sort_order, fact)
+VALUES(:date, :name, :article_id, :amount, :note, :grp, :sort_order, :fact);
+
+updateEntry:
+UPDATE entries
+SET date = :date, name = :name, article_id = :article_id, amount = :amount, note = :note, grp = :grp, sort_order = :sort_order, fact = :fact
+WHERE id = :id;
+
+setFact:
+UPDATE entries SET fact = :fact WHERE id = :id;
+
+deleteEntry:
+DELETE FROM entries WHERE id = :id;
+
+maxSortOrderOnDate:
+SELECT COALESCE(MAX(sort_order), 0) FROM entries WHERE date = :date;
+
+selectAllChecks:
+SELECT * FROM checks ORDER BY date, id;
+
+insertCheck:
+INSERT INTO checks(date, title, note) VALUES(:date, :title, :note);
+
+updateCheck:
+UPDATE checks SET date = :date, title = :title, note = :note WHERE id = :id;
+
+deleteCheck:
+DELETE FROM checks WHERE id = :id;
+
+getMeta:
+SELECT value FROM meta WHERE key = :key;
+
+setMeta:
+INSERT OR REPLACE INTO meta(key, value) VALUES(:key, :value);
+
+selectPillowOps:
+SELECT * FROM pillow_ops ORDER BY date, id;
+
+insertPillowOp:
+INSERT INTO pillow_ops(date, amount, note) VALUES(:date, :amount, :note);
+
+deletePillowOp:
+DELETE FROM pillow_ops WHERE id = :id;
+
+selectRecurringRules:
+SELECT r.id, r.article_id, r.name, r.amount, r.period, r.every_n, r.start_date, r.note,
+       a.name AS article_name, a.kind AS article_kind
+FROM recurring_rules r JOIN articles a ON a.id = r.article_id
+ORDER BY r.id;
+
+insertRecurringRule:
+INSERT INTO recurring_rules(article_id, name, amount, period, every_n, start_date, note)
+VALUES(:article_id, :name, :amount, :period, :every_n, :start_date, :note);
+
+deleteRecurringRule:
+DELETE FROM recurring_rules WHERE id = :id;
+
+getSync:
+SELECT value FROM sync_meta WHERE key = :key;
+
+setSync:
+INSERT OR REPLACE INTO sync_meta(key, value) VALUES(:key, :value);
