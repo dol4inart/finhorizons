@@ -21,7 +21,8 @@ import dev.finhorizons.core.model.RecurringRule
 import dev.finhorizons.core.model.Settings
 import dev.finhorizons.core.repo.CoreRepository
 import dev.finhorizons.ui.PlatformActions
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
 import kotlinx.datetime.plus
@@ -71,6 +72,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     val balanceByEntryId: Map<Long, Pair<Long, Long>>
         get() = timeline.associate { it.entry.id to (it.balancePlanK to it.balanceEffK) }
 
+    @OptIn(ExperimentalTime::class)
     fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
 
     fun saveSettings(newSettings: Settings) {

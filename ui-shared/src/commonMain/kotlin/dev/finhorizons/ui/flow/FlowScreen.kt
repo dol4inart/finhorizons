@@ -51,7 +51,6 @@ import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -86,8 +85,8 @@ fun FlowScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             PeriodFilter.MONTH -> RuFormats.monthKey(view.entry.date) == RuFormats.monthKey(today)
             PeriodFilter.WEEK -> {
                 val dow = view.entry.date.dayOfWeek.ordinal
-                val weekStart = today.minus(dow, DateTimeUnit.DAY)
-                view.entry.date >= weekStart && view.entry.date <= weekStart.plus(6, DateTimeUnit.DAY)
+                val weekStart = today.minus(dow, kotlinx.datetime.DateTimeUnit.DAY)
+                view.entry.date >= weekStart && view.entry.date <= weekStart.plus(6, kotlinx.datetime.DateTimeUnit.DAY)
             }
         }
     }
