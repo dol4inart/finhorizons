@@ -6,5 +6,5 @@ plugins {
     alias(libs.plugins.sqldelight) apply false
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.compose) apply false
-    alias(libs.plugins.kotlin.compose.compiler) apply false
+    alias(libs.plugins.composecompiler) apply false
 }

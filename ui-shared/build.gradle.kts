@@ -2,7 +2,7 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.library)
     alias(libs.plugins.compose)
-    alias(libs.plugins.kotlin.compose.compiler)
+    alias(libs.plugins.composecompiler)
     alias(libs.plugins.detekt)
 }
 
