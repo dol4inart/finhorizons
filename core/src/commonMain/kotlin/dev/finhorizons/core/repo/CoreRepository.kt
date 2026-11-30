@@ -1,0 +1,199 @@
+package dev.finhorizons.core.repo
+
+import app.cash.sqldelight.TransactionWithoutReturn
+import dev.finhorizons.core.db.AppDatabase
+import dev.finhorizons.core.finance.RuFormats
+import dev.finhorizons.core.model.Article
+import dev.finhorizons.core.model.ArticleKind
+import dev.finhorizons.core.model.CheckPoint
+import dev.finhorizons.core.model.Entry
+import dev.finhorizons.core.model.EntryView
+import dev.finhorizons.core.model.Money
+import dev.finhorizons.core.model.PillowOp
+import dev.finhorizons.core.model.RecurringPeriod
+import dev.finhorizons.core.model.RecurringRule
+import dev.finhorizons.core.model.Settings
+import kotlinx.datetime.LocalDate
+
+class CoreRepository(private val db: AppDatabase) {
+
+    val queries get() = db.appDatabaseQueries
+
+    fun <R> transaction(block: TransactionWithoutReturn.() -> R): R = db.transaction(block)
+
+    fun meta(key: String): String? = queries.getMeta(key).executeAsOneOrNull()
+
+    fun setMeta(key: String, value: String) = queries.setMeta(key, value)
+
+    fun settings(): Settings = Settings(
+        startBalanceK = meta("start_balance")?.let { Money.parseRu(it) } ?: 0L,
+        periodStart = meta("period_start")?.let { RuFormats.parseDate(it) } ?: LocalDate(2000, 1, 1),
+        startNote = meta("start_note") ?: "",
+        theme = meta("ui_theme") ?: "light",
+        highlightFact = meta("hl_fact") == "1",
+        appVersion = meta("app_last_version") ?: "",
+    )
+
+    fun saveSettings(settings: Settings) {
+        setMeta("start_balance", Money.formatRu(settings.startBalanceK))
+        setMeta("period_start", settings.periodStart.toString())
+        setMeta("start_note", settings.startNote)
+        setMeta("ui_theme", settings.theme)
+        setMeta("hl_fact", if (settings.highlightFact) "1" else "0")
+    }
+
+    fun articles(): List<Article> = queries.selectAllArticles().executeAsList().map { it.toArticle() }
+
+    fun findArticleByName(name: String): Article? =
+        queries.findArticleByName(name).executeAsOneOrNull()?.toArticle()
+
+    fun insertArticle(name: String, kind: ArticleKind, temporal: Boolean, critical: Boolean): Long {
+        val nextSort = (queries.selectAllArticles().executeAsList().maxOfOrNull { it.sort_order } ?: 0L) + 1
+        queries.insertArticle(
+            name = name,
+            kind = kind.raw,
+            temporal = if (temporal) 1L else 0L,
+            critical = if (critical) 1L else 0L,
+            sort_order = nextSort,
+            hidden = 0L,
+        )
+        return queries.findArticleByName(name).executeAsOne().id
+    }
+
+    fun ensureArticle(name: String, amountK: Long): Long =
+        findArticleByName(name)?.id ?: insertArticle(name, ArticleKind.fromAmount(amountK), temporal = false, critical = false)
+
+    fun entries(): List<EntryView> = queries.selectAllEntries().executeAsList().map { it.toEntryView() }
+
+    fun entriesBetween(from: LocalDate, to: LocalDate): List<EntryView> =
+        queries.selectEntriesBetween(from.toString(), to.toString()).executeAsList().map { it.toEntryView() }
+
+    fun insertEntry(
+        date: LocalDate,
+        name: String,
+        articleId: Long,
+        amountK: Long,
+        factK: Long?,
+        note: String,
+        group: String,
+        sortOrder: Double,
+    ): Long {
+        queries.insertEntry(
+            date = date.toString(),
+            name = name,
+            article_id = articleId,
+            amount = Money.toRoubles(amountK),
+            note = note,
+            grp = group,
+            sort_order = sortOrder,
+            fact = factK?.let { Money.toRoubles(it) },
+        )
+        return queries.selectAllEntries().executeAsList().last().id
+    }
+
+    fun updateEntry(entry: Entry, articleId: Long = entry.articleId) {
+        queries.updateEntry(
+            date = entry.date.toString(),
+            name = entry.name,
+            article_id = articleId,
+            amount = Money.toRoubles(entry.amountK),
+            note = entry.note,
+            grp = entry.group,
+            sort_order = entry.sortOrder,
+            fact = entry.factK?.let { Money.toRoubles(it) },
+            id = entry.id,
+        )
+    }
+
+    fun setFact(id: Long, factK: Long?) {
+        queries.setFact(fact = factK?.let { Money.toRoubles(it) }, id = id)
+    }
+
+    fun deleteEntry(id: Long) = queries.deleteEntry(id)
+
+    fun nextSortOrder(date: LocalDate): Double =
+        (queries.maxSortOrderOnDate(date.toString()).executeAsOne() + 1.0)
+
+    fun checks(): List<CheckPoint> = queries.selectAllChecks().executeAsList().map {
+        CheckPoint(it.id, RuFormats.parseDate(it.date) ?: LocalDate(2000, 1, 1), it.title, it.note)
+    }
+
+    fun insertCheck(date: LocalDate, title: String, note: String): Long {
+        queries.insertCheck(date.toString(), title, note)
+        return queries.selectAllChecks().executeAsList().last().id
+    }
+
+    fun deleteCheck(id: Long) = queries.deleteCheck(id)
+
+    fun pillowOps(): List<PillowOp> = queries.selectPillowOps().executeAsList().map {
+        PillowOp(it.id, RuFormats.parseDate(it.date) ?: LocalDate(2000, 1, 1), Money.fromRoubles(it.amount), it.note)
+    }
+
+    fun pillowBalanceK(): Long = pillowOps().sumOf { it.amountK }
+
+    fun insertPillowOp(date: LocalDate, amountK: Long, note: String) {
+        queries.insertPillowOp(date.toString(), Money.toRoubles(amountK), note)
+    }
+
+    fun deletePillowOp(id: Long) = queries.deletePillowOp(id)
+
+    fun recurringRules(): List<RecurringRule> = queries.selectRecurringRules().executeAsList().map {
+        RecurringRule(
+            id = it.id,
+            articleId = it.article_id,
+            name = it.name,
+            amountK = Money.fromRoubles(it.amount),
+            period = RecurringPeriod.fromRaw(it.period),
+            everyN = it.every_n,
+            startDate = RuFormats.parseDate(it.start_date) ?: LocalDate(2000, 1, 1),
+            note = it.note,
+            articleName = it.article_name,
+            articleKind = ArticleKind.fromRaw(it.article_kind),
+        )
+    }
+
+    fun insertRecurringRule(
+        articleId: Long,
+        name: String,
+        amountK: Long,
+        period: RecurringPeriod,
+        everyN: Long,
+        startDate: LocalDate,
+        note: String,
+    ): Long {
+        queries.insertRecurringRule(articleId, name, Money.toRoubles(amountK), period.raw, everyN, startDate.toString(), note)
+        return queries.selectRecurringRules().executeAsList().last().id
+    }
+
+    fun deleteRecurringRule(id: Long) = queries.deleteRecurringRule(id)
+
+    fun syncValue(key: String): String? = queries.getSync(key).executeAsOneOrNull()
+
+    fun setSyncValue(key: String, value: String) = queries.setSync(key, value)
+
+    private fun dev.finhorizons.core.db.Articles.toArticle() = Article(
+        id = id,
+        name = name,
+        kind = ArticleKind.fromRaw(kind),
+        temporal = temporal != 0L,
+        critical = critical != 0L,
+        sortOrder = sort_order,
+        hidden = hidden != 0L,
+    )
+
+    private fun dev.finhorizons.core.db.SelectAllEntries.toEntryView() = EntryView(
+        entry = Entry(
+            id = id,
+            date = RuFormats.parseDate(date) ?: LocalDate(2000, 1, 1),
+            name = name,
+            articleId = article_id,
+            amountK = Money.fromRoubles(amount),
+            factK = fact?.let { Money.fromRoubles(it) },
+            note = note,
+            group = grp,
+            sortOrder = sort_order,
+        ),
+        articleName = article_name,
+        articleKind = ArticleKind.fromRaw(article_kind),
+    )
+}

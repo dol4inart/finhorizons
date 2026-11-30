@@ -1,0 +1,10 @@
+build:
+  maxIssues: 1000
+  weights:
+    complexity: 2
+
+processors:
+  active: true
+
+console-reports:
+  active: true

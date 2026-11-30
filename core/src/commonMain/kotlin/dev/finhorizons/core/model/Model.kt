@@ -1,0 +1,94 @@
+package dev.finhorizons.core.model
+
+import kotlinx.datetime.LocalDate
+
+enum class ArticleKind(val raw: String) {
+    INCOME("доход"),
+    EXPENSE("расход");
+
+    companion object {
+        fun fromRaw(raw: String): ArticleKind =
+            if (raw.trim().lowercase() == INCOME.raw) INCOME else EXPENSE
+
+        fun fromAmount(amountK: Long): ArticleKind =
+            if (amountK >= 0) INCOME else EXPENSE
+    }
+}
+
+data class Article(
+    val id: Long,
+    val name: String,
+    val kind: ArticleKind,
+    val temporal: Boolean,
+    val critical: Boolean,
+    val sortOrder: Long,
+    val hidden: Boolean,
+)
+
+data class Entry(
+    val id: Long,
+    val date: LocalDate,
+    val name: String,
+    val articleId: Long,
+    val amountK: Long,
+    val factK: Long?,
+    val note: String,
+    val group: String,
+    val sortOrder: Double,
+)
+
+data class EntryView(
+    val entry: Entry,
+    val articleName: String,
+    val articleKind: ArticleKind,
+)
+
+data class CheckPoint(
+    val id: Long,
+    val date: LocalDate,
+    val title: String,
+    val note: String,
+)
+
+data class PillowOp(
+    val id: Long,
+    val date: LocalDate,
+    val amountK: Long,
+    val note: String,
+)
+
+enum class RecurringPeriod(val raw: String) {
+    DAILY("ежедневно"),
+    WEEKLY("еженедельно"),
+    BIWEEKLY("раз в 2 недели"),
+    MONTHLY("ежемесячно"),
+    N_MONTHS("каждые N месяцев"),
+    YEARLY("ежегодно");
+
+    companion object {
+        fun fromRaw(raw: String): RecurringPeriod =
+            values().firstOrNull { it.raw == raw.trim().lowercase() } ?: MONTHLY
+    }
+}
+
+data class RecurringRule(
+    val id: Long,
+    val articleId: Long,
+    val name: String,
+    val amountK: Long,
+    val period: RecurringPeriod,
+    val everyN: Long,
+    val startDate: LocalDate,
+    val note: String,
+    val articleName: String,
+    val articleKind: ArticleKind,
+)
+
+data class Settings(
+    val startBalanceK: Long,
+    val periodStart: LocalDate,
+    val startNote: String,
+    val theme: String,
+    val highlightFact: Boolean,
+    val appVersion: String,
+)

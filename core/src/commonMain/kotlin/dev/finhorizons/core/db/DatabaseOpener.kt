@@ -1,0 +1,73 @@
+package dev.finhorizons.core.db
+
+import app.cash.sqldelight.SqlDriver
+import kotlinx.datetime.Clock
+
+object DatabaseOpener {
+    const val sqliteMagic = "SQLite format 3"
+
+    fun isSqliteFile(header: ByteArray): Boolean {
+        val magic = sqliteMagic.toByteArray(Charsets.US_ASCII)
+        if (header.size < magic.size + 1) return false
+        return header.copyOfRange(0, magic.size).toString(Charsets.US_ASCII) == sqliteMagic &&
+            header[magic.size] == 0.toByte()
+    }
+
+    fun userVersion(driver: SqlDriver): Long =
+        driver.executeQuery(null, "PRAGMA user_version", 0) { cursor ->
+            cursor.next()
+            cursor.getLong(0) ?: 0L
+        }.executeAsOne()
+
+    fun isLegacyDatabase(driver: SqlDriver): Boolean {
+        val tables = driver.executeQuery(
+            null,
+            "SELECT name FROM sqlite_master WHERE type='table'",
+            0,
+        ) { cursor ->
+            val out = mutableListOf<String>()
+            while (cursor.next()) out.add(cursor.getString(0)!!)
+            out
+        }.executeAsList()
+        if (!tables.contains("entries") || !tables.contains("meta")) return false
+        val hasSchemaVersion = driver.executeQuery(
+            null,
+            "SELECT COUNT(*) FROM meta WHERE key = 'schema_version'",
+            0,
+        ) { cursor ->
+            cursor.next()
+            cursor.getLong(0) ?: 0L
+        }.executeAsOne()
+        return hasSchemaVersion > 0L
+    }
+
+    fun open(driver: SqlDriver, filePath: String? = null, backupDir: String? = null): AppDatabase {
+        var version = userVersion(driver)
+        if (version > AppDatabase.Schema.version) {
+            return AppDatabase(ReadOnlyDriver(driver))
+        }
+        if (version == 0L && isLegacyDatabase(driver)) {
+            backup(filePath, backupDir)
+            driver.execute(null, "PRAGMA user_version = 1", 0)
+            version = 1L
+        }
+        if (version == 0L) {
+            AppDatabase.Schema.create(driver)
+        } else if (version < AppDatabase.Schema.version) {
+            backup(filePath, backupDir)
+            AppDatabase.Schema.migrate(driver, version.toInt(), AppDatabase.Schema.version)
+        }
+        return AppDatabase(driver)
+    }
+
+    fun backup(filePath: String?, backupDir: String?) {
+        if (filePath == null || backupDir == null) return
+        if (!PlatformFiles.fileExists(filePath)) return
+        PlatformFiles.ensureDir(backupDir)
+        val stamp = Clock.System.now().toString()
+            .replace(":", "-")
+            .replace(".", "-")
+            .take(40)
+        PlatformFiles.copyFile(filePath, "$backupDir/backup_$stamp.sqlite")
+    }
+}

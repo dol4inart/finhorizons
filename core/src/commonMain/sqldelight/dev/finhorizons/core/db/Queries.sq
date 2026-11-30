@@ -1,0 +1,98 @@
+selectAllArticles:
+SELECT * FROM articles ORDER BY sort_order, id;
+
+selectArticleById:
+SELECT * FROM articles WHERE id = ?;
+
+findArticleByName:
+SELECT * FROM articles WHERE name = ?;
+
+insertArticle:
+INSERT INTO articles(name, kind, temporal, critical, sort_order, hidden)
+VALUES(?, ?, ?, ?, ?, ?);
+
+updateArticle:
+UPDATE articles SET name = ?, kind = ?, temporal = ?, critical = ?, sort_order = ?, hidden = ?
+WHERE id = ?;
+
+deleteArticle:
+DELETE FROM articles WHERE id = ?;
+
+selectAllEntries:
+SELECT e.id, e.date, e.name, e.article_id, e.amount, e.note, e.grp, e.sort_order, e.fact,
+       a.name AS article_name, a.kind AS article_kind
+FROM entries e JOIN articles a ON a.id = e.article_id
+ORDER BY e.date, e.sort_order, e.id;
+
+selectEntriesBetween:
+SELECT e.id, e.date, e.name, e.article_id, e.amount, e.note, e.grp, e.sort_order, e.fact,
+       a.name AS article_name, a.kind AS article_kind
+FROM entries e JOIN articles a ON a.id = e.article_id
+WHERE e.date >= ? AND e.date <= ?
+ORDER BY e.date, e.sort_order, e.id;
+
+insertEntry:
+INSERT INTO entries(date, name, article_id, amount, note, grp, sort_order, fact)
+VALUES(?, ?, ?, ?, ?, ?, ?, ?);
+
+updateEntry:
+UPDATE entries
+SET date = ?, name = ?, article_id = ?, amount = ?, note = ?, grp = ?, sort_order = ?, fact = ?
+WHERE id = ?;
+
+setFact:
+UPDATE entries SET fact = ? WHERE id = ?;
+
+deleteEntry:
+DELETE FROM entries WHERE id = ?;
+
+maxSortOrderOnDate:
+SELECT COALESCE(MAX(sort_order), 0) FROM entries WHERE date = ?;
+
+selectAllChecks:
+SELECT * FROM checks ORDER BY date, id;
+
+insertCheck:
+INSERT INTO checks(date, title, note) VALUES(?, ?, ?);
+
+updateCheck:
+UPDATE checks SET date = ?, title = ?, note = ? WHERE id = ?;
+
+deleteCheck:
+DELETE FROM checks WHERE id = ?;
+
+getMeta:
+SELECT value FROM meta WHERE key = ?;
+
+setMeta:
+INSERT INTO meta(key, value) VALUES(?, ?)
+ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+
+selectPillowOps:
+SELECT * FROM pillow_ops ORDER BY date, id;
+
+insertPillowOp:
+INSERT INTO pillow_ops(date, amount, note) VALUES(?, ?, ?);
+
+deletePillowOp:
+DELETE FROM pillow_ops WHERE id = ?;
+
+selectRecurringRules:
+SELECT r.id, r.article_id, r.name, r.amount, r.period, r.every_n, r.start_date, r.note,
+       a.name AS article_name, a.kind AS article_kind
+FROM recurring_rules r JOIN articles a ON a.id = r.article_id
+ORDER BY r.id;
+
+insertRecurringRule:
+INSERT INTO recurring_rules(article_id, name, amount, period, every_n, start_date, note)
+VALUES(?, ?, ?, ?, ?, ?, ?);
+
+deleteRecurringRule:
+DELETE FROM recurring_rules WHERE id = ?;
+
+getSync:
+SELECT value FROM sync_meta WHERE key = ?;
+
+setSync:
+INSERT INTO sync_meta(key, value) VALUES(?, ?)
+ON CONFLICT(key) DO UPDATE SET value = excluded.value;
