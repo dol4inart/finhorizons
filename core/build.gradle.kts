@@ -56,7 +56,6 @@ sqldelight {
     databases {
         create("AppDatabase") {
             packageName.set("dev.finhorizons.core.db")
-            sourceFolders.set(listOf("src/commonMain/sqldelight"))
         }
     }
 }
