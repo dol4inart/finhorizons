@@ -65,8 +65,7 @@ getMeta:
 SELECT value FROM meta WHERE key = ?;
 
 setMeta:
-INSERT INTO meta(key, value) VALUES(?, ?)
-ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?);
 
 selectPillowOps:
 SELECT * FROM pillow_ops ORDER BY date, id;
@@ -94,5 +93,4 @@ getSync:
 SELECT value FROM sync_meta WHERE key = ?;
 
 setSync:
-INSERT INTO sync_meta(key, value) VALUES(?, ?)
-ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+INSERT OR REPLACE INTO sync_meta(key, value) VALUES(?, ?);
