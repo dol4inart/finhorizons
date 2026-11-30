@@ -19,7 +19,9 @@ class CoreRepository(private val db: AppDatabase) {
 
     val queries get() = db.appDatabaseQueries
 
-    fun <R> transaction(block: TransactionWithoutReturn.() -> R): R = db.transactionWithResult { block() }
+    fun transaction(block: TransactionWithoutReturn.() -> Unit) {
+        db.transaction { block() }
+    }
 
     fun meta(key: String): String? = queries.getMeta(key).executeAsOneOrNull()
 
@@ -181,19 +183,41 @@ class CoreRepository(private val db: AppDatabase) {
         hidden = hidden != 0L,
     )
 
-    private fun dev.finhorizons.core.db.SelectAllEntries.toEntryView() = EntryView(
+    private fun dev.finhorizons.core.db.SelectEntriesBetween.toEntryView() = toEntryViewShared()
+
+    private fun dev.finhorizons.core.db.SelectAllEntries.toEntryView() = toEntryViewShared()
+
+    private fun Any.toEntryViewShared(): EntryView = when (this) {
+        is dev.finhorizons.core.db.SelectAllEntries -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind)
+        is dev.finhorizons.core.db.SelectEntriesBetween -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind)
+        else -> throw IllegalStateException()
+    }
+
+    private fun entryView(
+        id: Long,
+        date: String,
+        name: String,
+        articleId: Long,
+        amount: Double,
+        note: String,
+        grp: String,
+        sortOrder: Double,
+        fact: Double?,
+        articleName: String,
+        articleKind: String,
+    ) = EntryView(
         entry = Entry(
             id = id,
             date = RuFormats.parseDate(date) ?: LocalDate(2000, 1, 1),
             name = name,
-            articleId = article_id,
+            articleId = articleId,
             amountK = Money.fromRoubles(amount),
             factK = fact?.let { Money.fromRoubles(it) },
             note = note,
             group = grp,
-            sortOrder = sort_order,
+            sortOrder = sortOrder,
         ),
-        articleName = article_name,
-        articleKind = ArticleKind.fromRaw(article_kind),
+        articleName = articleName,
+        articleKind = ArticleKind.fromRaw(articleKind),
     )
 }
