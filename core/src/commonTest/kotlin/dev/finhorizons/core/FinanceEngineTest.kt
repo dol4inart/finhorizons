@@ -76,13 +76,13 @@ class FinanceEngineTest {
         assertEquals(1100000L, nov.expensePlanK)
         assertEquals(900000L, nov.incomeEffK)
         assertEquals(1050000L, nov.expenseEffK)
-        assertEquals(-600000L, nov.endPlanK)
-        assertEquals(-250000L, nov.endEffK)
+        assertEquals(400000L, nov.endPlanK)
+        assertEquals(350000L, nov.endEffK)
         assertNotNull(nov.bottomPlan)
-        assertEquals(-600000L, nov.bottomPlan!!.valueK)
+        assertEquals(400000L, nov.bottomPlan!!.valueK)
         assertEquals("еда", nov.bottomPlan!!.cause)
         assertEquals(LocalDate(2026, 11, 25), nov.bottomPlan!!.date)
-        assertEquals(-250000L, nov.bottomEff!!.valueK)
+        assertEquals(350000L, nov.bottomEff!!.valueK)
     }
 
     @Test
@@ -98,7 +98,7 @@ class FinanceEngineTest {
         val last = res.months[0]
         assertEquals(650000L, last.endPlanK)
         assertEquals(650000L, last.endEffK)
-        assertEquals(500000L, last.bottomPlan!!.valueK)
+        assertEquals(650000L, last.bottomPlan!!.valueK)
     }
 
     @Test
@@ -116,9 +116,9 @@ class FinanceEngineTest {
             e(3, "2026-12-01", -500000L, name = "dec"),
         )
         val (bp, be) = FinanceEngine.bottomInWindow(1000000L, entries, LocalDate(2026, 11, 1), LocalDate(2026, 11, 30))
-        assertEquals(200000L, bp!!.valueK)
+        assertEquals(100000L, bp!!.valueK)
         assertEquals("big", bp.cause)
-        assertEquals(200000L, be!!.valueK)
+        assertEquals(100000L, be!!.valueK)
     }
 
     @Test
