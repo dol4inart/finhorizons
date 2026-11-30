@@ -39,7 +39,7 @@ meta(key TEXT PK, value TEXT NOT NULL)   -- start_balance, period_start, start_n
 CREATE INDEX idx_entries_date ON entries(date)
 ```
 
-Новая схема: v1 = legacy как есть; v2 (миграция `1.sqm`, т.к. `.sq` = версия 1) добавляет `pillow_ops`, `recurring_rules`, `sync_meta` (device_id, revision — закладываем сразу).
+Новая схема: `AppDatabase.sq` описывает полную последнюю схему (v2 = legacy-таблицы + `pillow_ops`, `recurring_rules`, `sync_meta` с device_id/revision); миграция `sqldelight/migrations/1.sqm` (v1→v2) добавляет три новые таблицы к legacy-базе.
 
 Открытие legacy-базы: если `user_version = 0` и в `meta` есть `schema_version` → бэкап файла, `user_version := 1`, далее SQLDelight мигрирует 1→2. Если `user_version > текущей` → read-only (записи бросают исключение).
 
