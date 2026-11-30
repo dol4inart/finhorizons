@@ -49,6 +49,8 @@ import dev.finhorizons.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 
 enum class PeriodFilter { ALL, MONTH, WEEK }
 enum class ViewMode { DAYS, ARTICLES }
