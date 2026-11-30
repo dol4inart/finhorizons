@@ -34,6 +34,7 @@ class CoreRepository(private val db: AppDatabase) {
         theme = meta("ui_theme") ?: "light",
         highlightFact = meta("hl_fact") == "1",
         appVersion = meta("app_last_version") ?: "",
+        dynamicColor = meta("dynamic_color") != "0",
     )
 
     fun saveSettings(settings: Settings) {
@@ -42,6 +43,7 @@ class CoreRepository(private val db: AppDatabase) {
         setMeta("start_note", settings.startNote)
         setMeta("ui_theme", settings.theme)
         setMeta("hl_fact", if (settings.highlightFact) "1" else "0")
+        setMeta("dynamic_color", if (settings.dynamicColor) "1" else "0")
     }
 
     fun articles(): List<Article> = queries.selectAllArticles().executeAsList().map { it.toArticle() }
@@ -215,8 +217,8 @@ class CoreRepository(private val db: AppDatabase) {
     private fun dev.finhorizons.core.db.SelectAllEntries.toEntryView() = toEntryViewShared()
 
     private fun Any.toEntryViewShared(): EntryView = when (this) {
-        is dev.finhorizons.core.db.SelectAllEntries -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind)
-        is dev.finhorizons.core.db.SelectEntriesBetween -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind)
+        is dev.finhorizons.core.db.SelectAllEntries -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind, article_temporal != 0L, article_critical != 0L)
+        is dev.finhorizons.core.db.SelectEntriesBetween -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind, article_temporal != 0L, article_critical != 0L)
         else -> throw IllegalStateException()
     }
 
@@ -232,6 +234,8 @@ class CoreRepository(private val db: AppDatabase) {
         fact: Double?,
         articleName: String,
         articleKind: String,
+        articleTemporal: Boolean,
+        articleCritical: Boolean,
     ) = EntryView(
         entry = Entry(
             id = id,
@@ -246,5 +250,7 @@ class CoreRepository(private val db: AppDatabase) {
         ),
         articleName = articleName,
         articleKind = ArticleKind.fromRaw(articleKind),
+        articleTemporal = articleTemporal,
+        articleCritical = articleCritical,
     )
 }

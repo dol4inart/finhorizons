@@ -56,11 +56,8 @@ enum class PeriodFilter { ALL, MONTH, WEEK }
 enum class ViewMode { DAYS, ARTICLES }
 
 private val factColor = Color(0xFFFFA07A)
-private val groupColors = mapOf(
-    "основной" to Color(0xFFFFF6C9),
-    "временный" to Color(0xFFFFA07A),
-    "прочее" to Color(0xFFE2EFDA),
-)
+private val temporalColor = Color(0xFFFFF6C9)
+private val criticalColor = Color(0xFFB00020)
 private val darkTextOnPalette = Color(0xFF202020)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -220,8 +217,9 @@ private fun DaysView(
                 ) {
                     Text(vm.monthLabel(monthKey), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     if (summary != null) {
+                        val (fInc, fExp) = vm.monthFactSums(monthKey)
                         Text(
-                            "${Strings.t("month_income")}: ${vm.money(summary.incomeEffK)} · ${Strings.t("month_expense")}: ${vm.money(summary.expenseEffK)} · ${Strings.t("month_end")}: ${vm.money(summary.endEffK)}",
+                            "${Strings.t("month_income")}: ${vm.money(summary.incomePlanK)} / ${vm.money(fInc)} · ${Strings.t("month_expense")}: ${vm.money(summary.expensePlanK)} / ${vm.money(fExp)} · ${Strings.t("month_end")}: ${vm.money(summary.endEffK)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
@@ -230,7 +228,7 @@ private fun DaysView(
                             Text(
                                 "${Strings.t("bottom")}: ${vm.money(bottom.valueK)} (${RuFormats.formatDate(bottom.date)} — ${bottom.cause})",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (bottom.valueK < 0) Color(0xFFFF6B6B) else MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         }
                     }
@@ -299,7 +297,7 @@ private fun EntryRow(
     val hasFact = e.factK != null
     val bg = when {
         hasFact && vm.settings.highlightFact -> factColor
-        e.group in groupColors -> groupColors[e.group]!!
+        view.articleTemporal -> temporalColor
         else -> Color.Transparent
     }
     val textColor = if (bg != Color.Transparent) darkTextOnPalette else LocalContentColor.current
@@ -308,7 +306,11 @@ private fun EntryRow(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text(e.name, style = MaterialTheme.typography.bodyMedium, color = textColor)
-                Text(view.articleName, style = MaterialTheme.typography.bodySmall, color = if (bg != Color.Transparent) darkTextOnPalette.copy(alpha = 0.75f) else MaterialTheme.colorScheme.secondary)
+                Text(
+                        view.articleName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (view.articleCritical) criticalColor else if (bg != Color.Transparent) darkTextOnPalette.copy(alpha = 0.75f) else MaterialTheme.colorScheme.secondary,
+                    )
                 if (e.note.isNotEmpty()) Text(e.note, style = MaterialTheme.typography.bodySmall, color = textColor)
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -338,7 +340,7 @@ private fun ArticlesView(vm: AppViewModel, entries: List<EntryView>) {
             byArticle.forEach { (article, list) ->
                 item(key = "a-$monthKey-$article") {
                     val planSum = list.sumOf { it.entry.amountK }
-                    val factSum = list.sumOf { it.entry.factK ?: it.entry.amountK }
+                    val factSum = list.sumOf { it.entry.factK ?: 0L }
                     Text(
                         "$article — ${Strings.t("plan")}: ${vm.money(planSum)}, ${Strings.t("fact")}: ${vm.money(factSum)} (${list.size})",
                         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 8.dp, vertical = 4.dp),
@@ -383,6 +385,7 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
                     OutlinedTextField(
                         value = if (useNewArticle) newArticle else selectedArticle,
                         onValueChange = { if (useNewArticle) newArticle = it },
+                        readOnly = !useNewArticle,
                         label = { Text(Strings.t("article")) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = articleExpanded) },
                         modifier = Modifier.fillMaxWidth().menuAnchor(),
@@ -403,7 +406,8 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
                 ExposedDropdownMenuBox(expanded = groupExpanded, onExpandedChange = { groupExpanded = it }) {
                     OutlinedTextField(
                         value = group,
-                        onValueChange = { group = it },
+                        onValueChange = { },
+                        readOnly = true,
                         label = { Text(Strings.t("group")) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupExpanded) },
                         modifier = Modifier.fillMaxWidth().menuAnchor(),

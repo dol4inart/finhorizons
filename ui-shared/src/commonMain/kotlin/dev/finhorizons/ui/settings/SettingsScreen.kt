@@ -93,6 +93,14 @@ fun SettingsScreen(
             }
         }
         item {
+            Section(Strings.t("section_theme")) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Switch(checked = vm.settings.dynamicColor, onCheckedChange = { vm.saveSettings(vm.settings.copy(dynamicColor = it)) })
+                    Text(Strings.t("dynamic_color"), Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+        item {
             Section(Strings.t("section_flow_appearance")) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = vm.settings.highlightFact, onCheckedChange = { vm.saveSettings(vm.settings.copy(highlightFact = it)) })

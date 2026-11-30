@@ -212,6 +212,13 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     fun money(k: Long): String = Money.formatRu(k) + " ₽"
 
+    fun monthFactSums(monthKey: String): Pair<Long, Long> {
+        val list = entries.filter { RuFormats.monthKey(it.entry.date) == monthKey }
+        val inc = list.sumOf { it.entry.factK?.takeIf { f -> f > 0 } ?: 0L }
+        val exp = list.sumOf { it.entry.factK?.takeIf { f -> f < 0 }?.let { -it } ?: 0L }
+        return inc to exp
+    }
+
     fun monthLabel(monthKey: String): String {
         val parts = monthKey.split("-")
         return RuFormats.monthLabel(LocalDate(parts[0].toInt(), parts[1].toInt(), 1))

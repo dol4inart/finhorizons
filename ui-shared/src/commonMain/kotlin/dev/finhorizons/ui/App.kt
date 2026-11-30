@@ -36,7 +36,7 @@ fun FinHorizonsApp(repo: CoreRepository, platform: PlatformActions) {
     val vm = remember { AppViewModel(repo, platform) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    FinHorizonsTheme(vm.settings.theme) {
+    FinHorizonsTheme(vm.settings.theme, vm.settings.dynamicColor) {
         var tab by remember { mutableStateOf(0) }
         Scaffold(
             topBar = {

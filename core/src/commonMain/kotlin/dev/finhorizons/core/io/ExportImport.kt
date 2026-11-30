@@ -24,7 +24,7 @@ object ExportService {
         calendar.add(emptyList())
         calendar.add(
             listOf("Дата", "День", "Название", "Статья", "План", "Факт", "Баланс план", "Баланс факт", "Группа", "Примечание")
-                .map { XlsxCell.text(it, CellStyle.HEADER) },
+                .map { XlsxCell.text(it, CellStyle.BOLD) },
         )
         calendar.add(
             listOf(
@@ -42,17 +42,11 @@ object ExportService {
         )
         for (item in timeline) {
             val view = byId[item.entry.id] ?: continue
-            val planStyle = if (item.entry.amountK < 0) CellStyle.NEGATIVE else CellStyle.MONEY
+            val planStyle = CellStyle.MONEY
             val factCell = if (item.entry.factK != null) {
-                val s = if (item.entry.factK < 0) CellStyle.NEGATIVE else CellStyle.FACT
-                XlsxCell.number(Money.toRoubles(item.entry.factK), s)
+                XlsxCell.number(Money.toRoubles(item.entry.factK), CellStyle.MONEY)
             } else XlsxCell.empty()
-            val groupStyle = when (item.entry.group) {
-                "основной" -> CellStyle.GROUP_YELLOW
-                "временный" -> CellStyle.GROUP_SALMON
-                "прочее" -> CellStyle.GROUP_GREEN
-                else -> CellStyle.DEFAULT
-            }
+            val groupStyle = CellStyle.DEFAULT
             calendar.add(
                 listOf(
                     XlsxCell.text(RuFormats.formatDate(item.entry.date)),
@@ -61,8 +55,8 @@ object ExportService {
                     XlsxCell.text(view.articleName),
                     XlsxCell.number(Money.toRoubles(item.entry.amountK), planStyle),
                     factCell,
-                    XlsxCell.number(Money.toRoubles(item.balancePlanK), if (item.balancePlanK < 0) CellStyle.NEGATIVE else CellStyle.MONEY),
-                    XlsxCell.number(Money.toRoubles(item.balanceEffK), if (item.balanceEffK < 0) CellStyle.NEGATIVE else CellStyle.MONEY),
+                    XlsxCell.number(Money.toRoubles(item.balancePlanK), CellStyle.MONEY),
+                    XlsxCell.number(Money.toRoubles(item.balanceEffK), CellStyle.MONEY),
                     XlsxCell.text(item.entry.group, groupStyle),
                     XlsxCell.text(item.entry.note),
                 ),
@@ -70,7 +64,7 @@ object ExportService {
         }
 
         val summary = mutableListOf<List<XlsxCell>>()
-        summary.add(listOf("Месяц", "Доходы", "Расходы", "Баланс на конец").map { XlsxCell.text(it, CellStyle.HEADER) })
+        summary.add(listOf("Месяц", "Доходы", "Расходы", "Баланс на конец").map { XlsxCell.text(it, CellStyle.BOLD) })
         var running = startK
         for (m in FinanceEngine.monthSummaries(startK, entries.map { it.entry })) {
             running = m.endEffK
@@ -79,7 +73,7 @@ object ExportService {
                     XlsxCell.text(monthLabel(m.month)),
                     XlsxCell.number(Money.toRoubles(m.incomeEffK), CellStyle.MONEY),
                     XlsxCell.number(Money.toRoubles(m.expenseEffK), CellStyle.MONEY),
-                    XlsxCell.number(Money.toRoubles(running), if (running < 0) CellStyle.NEGATIVE else CellStyle.MONEY),
+                    XlsxCell.number(Money.toRoubles(running), CellStyle.MONEY),
                 ),
             )
         }

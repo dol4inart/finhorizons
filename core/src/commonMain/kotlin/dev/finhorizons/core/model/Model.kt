@@ -41,6 +41,8 @@ data class EntryView(
     val entry: Entry,
     val articleName: String,
     val articleKind: ArticleKind,
+    val articleTemporal: Boolean = false,
+    val articleCritical: Boolean = false,
 )
 
 data class CheckPoint(
@@ -92,4 +94,5 @@ data class Settings(
     val theme: String,
     val highlightFact: Boolean,
     val appVersion: String,
+    val dynamicColor: Boolean = true,
 )

@@ -82,13 +82,13 @@ DELETE FROM articles WHERE id = :id;
 
 selectAllEntries:
 SELECT e.id, e.date, e.name, e.article_id, e.amount, e.note, e.grp, e.sort_order, e.fact,
-       a.name AS article_name, a.kind AS article_kind
+       a.name AS article_name, a.kind AS article_kind, a.temporal AS article_temporal, a.critical AS article_critical
 FROM entries e JOIN articles a ON a.id = e.article_id
 ORDER BY e.date, e.sort_order, e.id;
 
 selectEntriesBetween:
 SELECT e.id, e.date, e.name, e.article_id, e.amount, e.note, e.grp, e.sort_order, e.fact,
-       a.name AS article_name, a.kind AS article_kind
+       a.name AS article_name, a.kind AS article_kind, a.temporal AS article_temporal, a.critical AS article_critical
 FROM entries e JOIN articles a ON a.id = e.article_id
 WHERE e.date >= :from AND e.date <= :to
 ORDER BY e.date, e.sort_order, e.id;

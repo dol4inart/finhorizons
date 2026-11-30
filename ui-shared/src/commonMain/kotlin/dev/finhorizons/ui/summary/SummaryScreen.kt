@@ -25,7 +25,7 @@ fun SummaryScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         .groupBy { it.articleName }
         .mapValues { (_, list) ->
             val plan = list.sumOf { it.entry.amountK }
-            val eff = list.sumOf { it.entry.factK ?: it.entry.amountK }
+            val eff = list.sumOf { it.entry.factK ?: 0L }
             plan to eff
         }
         .toList()
@@ -35,14 +35,15 @@ fun SummaryScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(vm.monthLabel(m.month), style = MaterialTheme.typography.titleMedium)
-                    Text("${Strings.t("month_income")}: ${vm.money(m.incomePlanK)} / ${vm.money(m.incomeEffK)} (${Strings.t("plan")}/${Strings.t("fact")})")
-                    Text("${Strings.t("month_expense")}: ${vm.money(m.expensePlanK)} / ${vm.money(m.expenseEffK)}")
+                    val (fInc, fExp) = vm.monthFactSums(m.month)
+                    Text("${Strings.t("month_income")}: ${Strings.t("plan")} ${vm.money(m.incomePlanK)} / ${Strings.t("fact")} ${vm.money(fInc)}")
+                    Text("${Strings.t("month_expense")}: ${Strings.t("plan")} ${vm.money(m.expensePlanK)} / ${Strings.t("fact")} ${vm.money(fExp)}")
                     Text("${Strings.t("month_end")}: ${vm.money(m.endPlanK)} / ${vm.money(m.endEffK)}")
                     m.bottomPlan?.let {
-                        Text("${Strings.t("bottom")} ${Strings.t("plan")}: ${vm.money(it.valueK)} — ${RuFormats.formatDate(it.date)}, ${it.cause}", color = if (it.valueK < 0) Color(0xFFFF6B6B) else MaterialTheme.colorScheme.onSurface)
+                        Text("${Strings.t("bottom")} ${Strings.t("plan")}: ${vm.money(it.valueK)} — ${RuFormats.formatDate(it.date)}, ${it.cause}", color = MaterialTheme.colorScheme.onSurface)
                     }
                     m.bottomEff?.let {
-                        Text("${Strings.t("bottom")} ${Strings.t("fact")}: ${vm.money(it.valueK)} — ${RuFormats.formatDate(it.date)}, ${it.cause}", color = if (it.valueK < 0) Color(0xFFFF6B6B) else MaterialTheme.colorScheme.onSurface)
+                        Text("${Strings.t("bottom")} ${Strings.t("fact")}: ${vm.money(it.valueK)} — ${RuFormats.formatDate(it.date)}, ${it.cause}", color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
