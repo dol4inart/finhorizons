@@ -113,6 +113,20 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         reload()
     }
 
+    fun updateArticle(article: Article, name: String, kind: ArticleKind, temporal: Boolean, critical: Boolean) {
+        repo.updateArticle(article.copy(name = name, kind = kind, temporal = temporal, critical = critical))
+        reload()
+    }
+
+    fun articleEntryCount(articleId: Long): Long = repo.articleEntryCount(articleId)
+
+    fun deleteArticle(articleId: Long): Boolean {
+        if (repo.articleEntryCount(articleId) > 0L) return false
+        repo.deleteArticle(articleId)
+        reload()
+        return true
+    }
+
     fun addCheck(date: LocalDate, title: String, note: String) {
         repo.insertCheck(date, title, note)
         reload()
@@ -126,9 +140,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     fun pillowBalanceK(): Long = pillowOps.sumOf { it.amountK }
 
     fun pillowTransfer(date: LocalDate, amountK: Long, note: String) {
-        val articleId = repo.ensureArticle("Подушка", -amountK)
-        repo.insertPillowOp(date, amountK, note)
-        repo.insertEntry(date, "Подушка", articleId, -amountK, null, note, "", repo.nextSortOrder(date))
+        repo.pillowTransfer(date, amountK, note)
         reload()
     }
 

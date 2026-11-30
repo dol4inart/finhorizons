@@ -39,10 +39,10 @@ fun SummaryScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                     Text("${Strings.t("month_expense")}: ${vm.money(m.expensePlanK)} / ${vm.money(m.expenseEffK)}")
                     Text("${Strings.t("month_end")}: ${vm.money(m.endPlanK)} / ${vm.money(m.endEffK)}")
                     m.bottomPlan?.let {
-                        Text("${Strings.t("bottom")} ${Strings.t("plan")}: ${vm.money(it.valueK)} — ${RuFormats.formatDate(it.date)}, ${it.cause}", color = if (it.valueK < 0) Color(0xFF9C0006) else MaterialTheme.colorScheme.onSurface)
+                        Text("${Strings.t("bottom")} ${Strings.t("plan")}: ${vm.money(it.valueK)} — ${RuFormats.formatDate(it.date)}, ${it.cause}", color = if (it.valueK < 0) Color(0xFFFF6B6B) else MaterialTheme.colorScheme.onSurface)
                     }
                     m.bottomEff?.let {
-                        Text("${Strings.t("bottom")} ${Strings.t("fact")}: ${vm.money(it.valueK)} — ${RuFormats.formatDate(it.date)}, ${it.cause}", color = if (it.valueK < 0) Color(0xFF9C0006) else MaterialTheme.colorScheme.onSurface)
+                        Text("${Strings.t("bottom")} ${Strings.t("fact")}: ${vm.money(it.valueK)} — ${RuFormats.formatDate(it.date)}, ${it.cause}", color = if (it.valueK < 0) Color(0xFFFF6B6B) else MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }

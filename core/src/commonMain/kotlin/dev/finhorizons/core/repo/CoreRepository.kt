@@ -111,7 +111,28 @@ class CoreRepository(private val db: AppDatabase) {
         queries.setFact(fact = factK?.let { Money.toRoubles(it) }, id = id)
     }
 
-    fun deleteEntry(id: Long) = queries.deleteEntry(id)
+    fun deleteEntry(id: Long) {
+        queries.deletePillowOpByEntry(id)
+        queries.deleteEntry(id)
+    }
+
+    fun lastInsertId(): Long = queries.lastInsertId().executeAsOne()
+
+    fun articleEntryCount(articleId: Long): Long = queries.countEntriesByArticle(articleId).executeAsOne()
+
+    fun updateArticle(article: Article) {
+        queries.updateArticle(
+            name = article.name,
+            kind = article.kind.raw,
+            temporal = if (article.temporal) 1L else 0L,
+            critical = if (article.critical) 1L else 0L,
+            sort_order = article.sortOrder,
+            hidden = if (article.hidden) 1L else 0L,
+            id = article.id,
+        )
+    }
+
+    fun deleteArticle(id: Long) = queries.deleteArticle(id)
 
     fun nextSortOrder(date: LocalDate): Double =
         (queries.maxSortOrderOnDate(date.toString()).executeAsOne() + 1.0)
@@ -128,13 +149,19 @@ class CoreRepository(private val db: AppDatabase) {
     fun deleteCheck(id: Long) = queries.deleteCheck(id)
 
     fun pillowOps(): List<PillowOp> = queries.selectPillowOps().executeAsList().map {
-        PillowOp(it.id, RuFormats.parseDate(it.date) ?: LocalDate(2000, 1, 1), Money.fromRoubles(it.amount), it.note)
+        PillowOp(it.id, RuFormats.parseDate(it.date) ?: LocalDate(2000, 1, 1), Money.fromRoubles(it.amount), it.note, it.entry_id)
     }
 
     fun pillowBalanceK(): Long = pillowOps().sumOf { it.amountK }
 
-    fun insertPillowOp(date: LocalDate, amountK: Long, note: String) {
-        queries.insertPillowOp(date.toString(), Money.toRoubles(amountK), note)
+    fun insertPillowOp(date: LocalDate, amountK: Long, note: String, entryId: Long?) {
+        queries.insertPillowOp(date.toString(), Money.toRoubles(amountK), note, entryId)
+    }
+
+    fun pillowTransfer(date: LocalDate, amountK: Long, note: String) {
+        val articleId = ensureArticle("Подушка", -amountK)
+        insertEntry(date, "Подушка", articleId, -amountK, null, note, "")
+        insertPillowOp(date, amountK, note, lastInsertId())
     }
 
     fun deletePillowOp(id: Long) = queries.deletePillowOp(id)

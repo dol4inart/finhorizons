@@ -1,0 +1,1 @@
+ALTER TABLE pillow_ops ADD COLUMN entry_id INTEGER REFERENCES entries(id) ON DELETE CASCADE;

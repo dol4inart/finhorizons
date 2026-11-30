@@ -1,7 +1,11 @@
 package dev.finhorizons.ui.strings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
 object Strings {
-    var lang: String = "ru"
+    var lang: String by mutableStateOf("ru")
 
     private val ru = mapOf(
         "app_name" to "Финансовые горизонты",
@@ -88,6 +92,11 @@ object Strings {
         "empty" to "Пока пусто",
         "new_article_name" to "Название новой статьи",
         "delete" to "Удалить",
+        "section_theme" to "Тема",
+        "section_flow_appearance" to "Внешний вид потока",
+        "article_in_use" to "По статье есть операции — сначала удалите их",
+        "proposals_title" to "Предложения по повторяющимся платежам",
+        "hide" to "Скрыть",
     )
 
     private val en = mapOf(
@@ -175,6 +184,11 @@ object Strings {
         "empty" to "Empty so far",
         "new_article_name" to "New article name",
         "delete" to "Delete",
+        "section_theme" to "Theme",
+        "section_flow_appearance" to "Flow appearance",
+        "article_in_use" to "Article has entries — delete them first",
+        "proposals_title" to "Recurring payment proposals",
+        "hide" to "Hide",
     )
 
     fun t(key: String): String = (if (lang == "ru") ru else en)[key] ?: key

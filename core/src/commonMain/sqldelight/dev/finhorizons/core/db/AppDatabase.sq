@@ -35,10 +35,11 @@ CREATE TABLE meta(
 );
 
 CREATE TABLE pillow_ops(
-    id     INTEGER PRIMARY KEY,
-    date   TEXT NOT NULL,
-    amount REAL NOT NULL,
-    note   TEXT NOT NULL DEFAULT ''
+    id       INTEGER PRIMARY KEY,
+    date     TEXT NOT NULL,
+    amount   REAL NOT NULL,
+    note     TEXT NOT NULL DEFAULT '',
+    entry_id INTEGER REFERENCES entries(id) ON DELETE CASCADE
 );
 
 CREATE INDEX idx_pillow_ops_date ON pillow_ops(date);
@@ -132,10 +133,19 @@ selectPillowOps:
 SELECT * FROM pillow_ops ORDER BY date, id;
 
 insertPillowOp:
-INSERT INTO pillow_ops(date, amount, note) VALUES(:date, :amount, :note);
+INSERT INTO pillow_ops(date, amount, note, entry_id) VALUES(:date, :amount, :note, :entry_id);
 
 deletePillowOp:
 DELETE FROM pillow_ops WHERE id = :id;
+
+deletePillowOpByEntry:
+DELETE FROM pillow_ops WHERE entry_id = :entry_id;
+
+lastInsertId:
+SELECT last_insert_rowid();
+
+countEntriesByArticle:
+SELECT COUNT(*) FROM entries WHERE article_id = :article_id;
 
 selectRecurringRules:
 SELECT r.id, r.article_id, r.name, r.amount, r.period, r.every_n, r.start_date, r.note,

@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -16,9 +18,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -27,138 +31,157 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.finance.RuFormats
+import dev.finhorizons.core.model.Article
 import dev.finhorizons.core.model.ArticleKind
 import dev.finhorizons.core.model.Money
 import dev.finhorizons.core.model.RecurringPeriod
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.viewmodel.AppViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
-    val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
+fun SettingsScreen(
+    vm: AppViewModel,
+    snackbarHostState: SnackbarHostState,
+    scope: CoroutineScope,
+    modifier: Modifier = Modifier,
+) {
     var showStart by remember { mutableStateOf(false) }
     var showArticle by remember { mutableStateOf(false) }
+    var editArticle by remember { mutableStateOf<Article?>(null) }
     var showCheck by remember { mutableStateOf(false) }
     var showRule by remember { mutableStateOf(false) }
     var showPillow by remember { mutableStateOf(false) }
 
-    androidx.compose.material3.Scaffold(
-        modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { padding ->
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            item {
-                Section(Strings.t("start")) {
-                    Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${Strings.t("start_balance")}: ${vm.money(vm.startK)} · ${Strings.t("start_date")}: ${RuFormats.formatDate(vm.settings.periodStart)}")
-                        TextButton(onClick = { showStart = true }) { Text(Strings.t("edit_entry")) }
-                    }
+    LazyColumn(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        item {
+            Section(Strings.t("start")) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "${Strings.t("start_balance")}: ${vm.money(vm.startK)}\n${Strings.t("start_date")}: ${RuFormats.formatDate(vm.settings.periodStart)}",
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(onClick = { showStart = true }) { Text(Strings.t("edit_entry")) }
                 }
             }
-            item {
-                Section(Strings.t("theme")) {
-                    listOf("light" to "theme_light", "dark" to "theme_dark", "auto" to "theme_auto").forEach { (value, key) ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.RadioButton(
-                                selected = vm.settings.theme == value,
-                                onClick = { vm.saveSettings(vm.settings.copy(theme = value)) },
-                            )
-                            Text(Strings.t(key))
-                        }
-                    }
+        }
+        item {
+            Section(Strings.t("section_theme")) {
+                listOf("light" to "theme_light", "dark" to "theme_dark", "auto" to "theme_auto").forEach { (value, key) ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Switch(checked = vm.settings.highlightFact, onCheckedChange = { vm.saveSettings(vm.settings.copy(highlightFact = it)) })
-                        Text(Strings.t("highlight_fact"))
-                    }
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.RadioButton(selected = Strings.lang == "ru", onClick = { Strings.lang = "ru"; vm.reload() })
-                        Text("Русский")
-                        androidx.compose.material3.RadioButton(selected = Strings.lang == "en", onClick = { Strings.lang = "en"; vm.reload() })
-                        Text("English")
+                        RadioButton(
+                            selected = vm.settings.theme == value,
+                            onClick = { vm.saveSettings(vm.settings.copy(theme = value)) },
+                        )
+                        Text(Strings.t(key), Modifier.padding(start = 4.dp))
                     }
                 }
             }
-            item {
-                Section(Strings.t("articles")) {
-                    TextButton(onClick = { showArticle = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(Strings.t("add_article")) }
-                    vm.articles.forEach { a ->
-                        Text("${a.name} — ${if (a.kind == ArticleKind.INCOME) Strings.t("income") else Strings.t("expense")}${if (a.temporal) ", ${Strings.t("temporal")}" else ""}${if (a.critical) ", ${Strings.t("critical")}" else ""}${if (a.hidden) " (hidden)" else ""}", Modifier.padding(horizontal = 12.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall)
-                    }
+        }
+        item {
+            Section(Strings.t("section_flow_appearance")) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Switch(checked = vm.settings.highlightFact, onCheckedChange = { vm.saveSettings(vm.settings.copy(highlightFact = it)) })
+                    Text(Strings.t("highlight_fact"), Modifier.padding(start = 8.dp))
                 }
             }
-            item {
-                Section(Strings.t("export")) {
-                    Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { vm.platform.shareBytes(vm.exportCsvBytes(), "money_plan.csv", "text/csv") }) { Text(Strings.t("export_csv")) }
-                        Button(onClick = { vm.platform.shareBytes(vm.exportXlsxBytes(), "money_plan.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }) { Text(Strings.t("export_xlsx")) }
-                    }
-                    Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { vm.shareDb() }) { Text(Strings.t("share_db")) }
-                        Button(onClick = {
-                            scope.launch {
-                                val picked = vm.platform.pickBytes("application/x-sqlite3")
-                                if (picked != null) {
-                                    val ok = vm.importDatabase(picked.second)
-                                    snackbarHostState.showSnackbar(Strings.t(if (ok) "import_db_done" else "import_db_bad"))
-                                }
+        }
+        item {
+            Section(Strings.t("language")) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = Strings.lang == "ru", onClick = { Strings.lang = "ru" })
+                    Text("Русский", Modifier.padding(start = 4.dp))
+                    RadioButton(selected = Strings.lang == "en", onClick = { Strings.lang = "en" }, modifier = Modifier.padding(start = 16.dp))
+                    Text("English", Modifier.padding(start = 4.dp))
+                }
+            }
+        }
+        item {
+            Section(Strings.t("articles")) {
+                TextButton(onClick = { showArticle = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(Strings.t("add_article")) }
+                vm.articles.forEach { a ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "${a.name} — ${if (a.kind == ArticleKind.INCOME) Strings.t("income") else Strings.t("expense")}${if (a.temporal) ", ${Strings.t("temporal")}" else ""}${if (a.critical) ", ${Strings.t("critical")}" else ""}",
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        IconButton(onClick = { editArticle = a }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }
+                        IconButton(onClick = {
+                            if (!vm.deleteArticle(a.id)) {
+                                scope.launch { snackbarHostState.showSnackbar(Strings.t("article_in_use")) }
                             }
-                        }) { Text(Strings.t("import_db")) }
-                        Button(onClick = { vm.backupNow(); scope.launch { snackbarHostState.showSnackbar(Strings.t("backup_done")) } }) { Text(Strings.t("backup_now")) }
+                        }) { Icon(Icons.Default.Delete, contentDescription = Strings.t("delete")) }
                     }
                 }
             }
-            item {
-                Section(Strings.t("pillow")) {
-                    Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalanceK())}")
-                        TextButton(onClick = { showPillow = true }) { Text(Strings.t("apply")) }
-                    }
-                }
-            }
-            item {
-                Section(Strings.t("recurring")) {
-                    TextButton(onClick = { showRule = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(Strings.t("add_rule")) }
-                    vm.recurring.forEach { r ->
-                        Text("${r.name} — ${vm.money(r.amountK)}, ${r.period.raw} ×${r.everyN}, с ${RuFormats.formatDate(r.startDate)}", Modifier.padding(horizontal = 12.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall)
-                    }
-                    val proposals = vm.proposals()
-                    if (proposals.isNotEmpty()) {
-                        Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("${Strings.t("proposals")}: ${proposals.size}")
-                            TextButton(onClick = { proposals.forEach { (rule, date) -> vm.confirmProposal(rule, date) } }) { Text(Strings.t("confirm_all")) }
-                        }
-                        proposals.take(20).forEach { (rule, date) ->
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${RuFormats.formatDate(date)} — ${rule.name} ${vm.money(rule.amountK)}", style = MaterialTheme.typography.bodySmall)
-                                TextButton(onClick = { vm.confirmProposal(rule, date) }) { Text(Strings.t("confirm")) }
+        }
+        item {
+            Section(Strings.t("export")) {
+                Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { vm.platform.shareBytes(vm.exportCsvBytes(), "money_plan.csv", "text/csv") }, modifier = Modifier.fillMaxWidth()) { Text(Strings.t("export_csv")) }
+                    Button(onClick = { vm.platform.shareBytes(vm.exportXlsxBytes(), "money_plan.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }, modifier = Modifier.fillMaxWidth()) { Text(Strings.t("export_xlsx")) }
+                    Button(onClick = { vm.shareDb() }, modifier = Modifier.fillMaxWidth()) { Text(Strings.t("share_db")) }
+                    Button(onClick = {
+                        scope.launch {
+                            val picked = vm.platform.pickBytes("application/x-sqlite3")
+                            if (picked != null) {
+                                val ok = vm.importDatabase(picked.second)
+                                snackbarHostState.showSnackbar(Strings.t(if (ok) "import_db_done" else "import_db_bad"))
                             }
                         }
-                    }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(Strings.t("import_db")) }
+                    Button(onClick = { vm.backupNow(); scope.launch { snackbarHostState.showSnackbar(Strings.t("backup_done")) } }, modifier = Modifier.fillMaxWidth()) { Text(Strings.t("backup_now")) }
                 }
             }
-            item {
-                Section(Strings.t("checks")) {
-                    TextButton(onClick = { showCheck = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(Strings.t("add_check")) }
-                    vm.checks.forEach { c ->
-                        Text("★ ${RuFormats.formatDate(c.date)} — ${c.title}", Modifier.padding(horizontal = 12.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall)
-                    }
+        }
+        item {
+            Section(Strings.t("pillow")) {
+                Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalanceK())}", Modifier.weight(1f))
+                    TextButton(onClick = { showPillow = true }) { Text(Strings.t("apply")) }
+                }
+            }
+        }
+        item {
+            Section(Strings.t("recurring")) {
+                TextButton(onClick = { showRule = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(Strings.t("add_rule")) }
+                vm.recurring.forEach { r ->
+                    Text("${r.name} — ${vm.money(r.amountK)}, ${r.period.raw} ×${r.everyN}, с ${RuFormats.formatDate(r.startDate)}", Modifier.padding(horizontal = 12.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item {
+            Section(Strings.t("checks")) {
+                TextButton(onClick = { showCheck = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(Strings.t("add_check")) }
+                vm.checks.forEach { c ->
+                    Text("★ ${RuFormats.formatDate(c.date)} — ${c.title}", Modifier.padding(horizontal = 12.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
     }
 
     if (showStart) StartDialog(vm, onDismiss = { showStart = false })
-    if (showArticle) ArticleDialog(vm, onDismiss = { showArticle = false })
+    if (showArticle) ArticleDialog(vm, article = null, onDismiss = { showArticle = false })
+    editArticle?.let { a -> ArticleDialog(vm, article = a, onDismiss = { editArticle = null }) }
     if (showCheck) CheckDialog(vm, onDismiss = { showCheck = false })
     if (showRule) RuleDialog(vm, onDismiss = { showRule = false })
     if (showPillow) PillowDialog(vm, onDismiss = { showPillow = false })
@@ -200,36 +223,39 @@ private fun StartDialog(vm: AppViewModel, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun ArticleDialog(vm: AppViewModel, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var kind by remember { mutableStateOf(ArticleKind.EXPENSE) }
-    var temporal by remember { mutableStateOf(false) }
-    var critical by remember { mutableStateOf(false) }
+private fun ArticleDialog(vm: AppViewModel, article: Article?, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(article?.name ?: "") }
+    var kind by remember { mutableStateOf(article?.kind ?: ArticleKind.EXPENSE) }
+    var temporal by remember { mutableStateOf(article?.temporal ?: false) }
+    var critical by remember { mutableStateOf(article?.critical ?: false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(Strings.t("add_article")) },
+        title = { Text(if (article == null) Strings.t("add_article") else Strings.t("edit_entry")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text(Strings.t("name")) }, singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.RadioButton(selected = kind == ArticleKind.INCOME, onClick = { kind = ArticleKind.INCOME })
+                    RadioButton(selected = kind == ArticleKind.INCOME, onClick = { kind = ArticleKind.INCOME })
                     Text(Strings.t("income"))
-                    androidx.compose.material3.RadioButton(selected = kind == ArticleKind.EXPENSE, onClick = { kind = ArticleKind.EXPENSE })
+                    RadioButton(selected = kind == ArticleKind.EXPENSE, onClick = { kind = ArticleKind.EXPENSE }, modifier = Modifier.padding(start = 16.dp))
                     Text(Strings.t("expense"))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(temporal, { temporal = it })
-                    Text(Strings.t("temporal"))
+                    Text(Strings.t("temporal"), Modifier.padding(start = 4.dp))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(critical, { critical = it })
-                    Text(Strings.t("critical"))
+                    Text(Strings.t("critical"), Modifier.padding(start = 4.dp))
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                if (name.isNotBlank()) vm.addArticle(name.trim(), kind, temporal, critical)
+                if (name.isNotBlank()) {
+                    if (article == null) vm.addArticle(name.trim(), kind, temporal, critical)
+                    else vm.updateArticle(article, name.trim(), kind, temporal, critical)
+                }
                 onDismiss()
             }) { Text(Strings.t("save")) }
         },

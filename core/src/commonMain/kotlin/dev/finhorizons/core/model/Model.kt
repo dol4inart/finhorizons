@@ -55,6 +55,7 @@ data class PillowOp(
     val date: LocalDate,
     val amountK: Long,
     val note: String,
+    val entryId: Long?,
 )
 
 enum class RecurringPeriod(val raw: String) {
