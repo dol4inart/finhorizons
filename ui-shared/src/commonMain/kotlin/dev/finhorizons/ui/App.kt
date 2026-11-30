@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import dev.finhorizons.core.repo.CoreRepository
 import dev.finhorizons.ui.flow.FlowScreen
+import dev.finhorizons.ui.settings.SettingsScreen
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.summary.SummaryScreen
 import dev.finhorizons.ui.theme.FinHorizonsTheme
