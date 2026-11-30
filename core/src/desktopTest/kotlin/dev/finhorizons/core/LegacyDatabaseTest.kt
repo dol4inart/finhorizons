@@ -92,6 +92,6 @@ class LegacyDatabaseTest {
         assertEquals(1485962L, tl.first().balanceEffK)
         assertEquals(1787756L, tl.last().balancePlanK)
 
-        db.driver.close()
+        driver.close()
     }
 }

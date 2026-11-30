@@ -53,7 +53,7 @@ class MigrationTest {
 
         repo.insertPillowOp(kotlinx.datetime.LocalDate(2026, 12, 1), 10000L, "test")
         assertEquals(10000L, repo.pillowBalanceK())
-        db.driver.close()
+        driver.close()
     }
 
     @Test
@@ -62,7 +62,7 @@ class MigrationTest {
         val dbFile = File(tmp, "future.sqlite")
         createLegacyDb(dbFile)
         val driver = JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
-        DatabaseOpener.open(driver, dbFile.absolutePath, null).driver.close()
+        DatabaseOpener.open(driver, dbFile.absolutePath, null)
         driver.execute(null, "PRAGMA user_version = 99", 0)
         driver.close()
 
@@ -73,7 +73,7 @@ class MigrationTest {
         assertFailsWith<IllegalStateException> {
             repo.insertEntry(kotlinx.datetime.LocalDate(2027, 1, 1), "x", 1L, -100L, null, "", "", 1.0)
         }
-        db.driver.close()
+        driver2.close()
     }
 
     @Test

@@ -15,18 +15,24 @@ import kotlin.test.assertTrue
 
 class RoundTripTest {
 
-    private fun openLegacyCopy(): Triple<dev.finhorizons.core.db.AppDatabase, CoreRepository, File> {
+    private class Fixture(val db: dev.finhorizons.core.db.AppDatabase, val repo: CoreRepository, val driver: JdbcSqliteDriver) {
+        fun close() = driver.close()
+    }
+
+    private fun openLegacyCopy(): Fixture {
         val src = Samples.file("money_plan_backup_2026-11-30_2250.sqlite")
         val tmp = Files.createTempDirectory("finhorizons-rt").toFile()
         val copy = File(tmp, "db.sqlite")
         src.copyTo(copy, overwrite = true)
-        val db = DatabaseOpener.open(JdbcSqliteDriver("jdbc:sqlite:${copy.absolutePath}"), copy.absolutePath, File(tmp, "bk").absolutePath)
-        return Triple(db, CoreRepository(db), copy)
+        val driver = JdbcSqliteDriver("jdbc:sqlite:${copy.absolutePath}")
+        val db = DatabaseOpener.open(driver, copy.absolutePath, File(tmp, "bk").absolutePath)
+        return Fixture(db, CoreRepository(db), driver)
     }
 
     @Test
     fun csvRoundTripPreservesEntries() {
-        val (db, repo, _) = openLegacyCopy()
+        val f = openLegacyCopy()
+        val repo = f.repo
         val settings = repo.settings()
         val entries = repo.entries()
         val csv = ExportService.buildCsv(settings.startBalanceK, entries)
@@ -44,12 +50,13 @@ class RoundTripTest {
             assertEquals(e.entry.group, row.group)
             assertEquals(e.entry.note, row.note)
         }
-        db.driver.close()
+        f.close()
     }
 
     @Test
     fun legacyCsvMatchesDatabase() {
-        val (db, repo, _) = openLegacyCopy()
+        val f = openLegacyCopy()
+        val repo = f.repo
         val parsed = CsvIO.parse(Samples.file("money_plan.csv").readText(Charsets.UTF_8))
         val entries = repo.entries().sortedWith(compareBy({ it.entry.date }, { it.entry.sortOrder }, { it.entry.id }))
         assertEquals(130, parsed.size)
@@ -59,12 +66,13 @@ class RoundTripTest {
             assertEquals(entries[i].entry.amountK, row.planK)
             assertEquals(entries[i].entry.factK, row.factK)
         }
-        db.driver.close()
+        f.close()
     }
 
     @Test
     fun xlsxRoundTripPreservesEntriesAndSummary() {
-        val (db, repo, _) = openLegacyCopy()
+        val f = openLegacyCopy()
+        val repo = f.repo
         val settings = repo.settings()
         val entries = repo.entries()
         val bytes = ExportService.buildXlsx(settings, entries)
@@ -90,12 +98,13 @@ class RoundTripTest {
         assertEquals(21555.99, summary.rows[1][1].number)
         assertEquals(30264.93, summary.rows[1][2].number)
         assertEquals(8129.68, summary.rows[1][3].number)
-        db.driver.close()
+        f.close()
     }
 
     @Test
     fun legacyXlsxParsesToSameEntries() {
-        val (db, repo, _) = openLegacyCopy()
+        val f = openLegacyCopy()
+        val repo = f.repo
         val incoming = ImportService.parseXlsx(Samples.file("money_plan.xlsx").readBytes())
         assertEquals(130, incoming.size)
         val entries = repo.entries().sortedWith(compareBy({ it.entry.date }, { it.entry.sortOrder }, { it.entry.id }))
@@ -104,6 +113,6 @@ class RoundTripTest {
             assertEquals(entries[i].entry.amountK, inc.planK)
             assertEquals(entries[i].entry.factK, inc.factK)
         }
-        db.driver.close()
+        f.close()
     }
 }
