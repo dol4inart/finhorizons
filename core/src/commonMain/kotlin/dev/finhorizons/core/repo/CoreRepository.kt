@@ -160,7 +160,7 @@ class CoreRepository(private val db: AppDatabase) {
 
     fun pillowTransfer(date: LocalDate, amountK: Long, note: String) {
         val articleId = ensureArticle("Подушка", -amountK)
-        insertEntry(date, "Подушка", articleId, -amountK, null, note, "")
+        insertEntry(date, "Подушка", articleId, -amountK, null, note, "", nextSortOrder(date))
         insertPillowOp(date, amountK, note, lastInsertId())
     }
 
