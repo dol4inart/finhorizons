@@ -11,6 +11,7 @@ kotlin {
     sourceSets {
         androidMain.dependencies {
             implementation(project(":ui-shared"))
+            implementation(project(":core"))
             implementation(compose.preview)
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.core.ktx)
