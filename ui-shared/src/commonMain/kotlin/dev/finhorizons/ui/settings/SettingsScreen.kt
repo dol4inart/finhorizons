@@ -124,6 +124,34 @@ fun SettingsScreen(
                     icon = Icons.Default.Visibility,
                     trailing = { Switch(checked = vm.settings.highlightFact, onCheckedChange = { vm.saveSettings(vm.settings.copy(highlightFact = it)) }) },
                 )
+                FhDivider()
+                Text(
+                    Strings.t("default_period"),
+                    Modifier.padding(start = 16.dp, top = 6.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                listOf("all" to "all_horizon", "month" to "current_month", "week" to "current_week").forEach { (value, key) ->
+                    FhSettingsRow(
+                        headline = Strings.t(key),
+                        onClick = { vm.saveSettings(vm.settings.copy(flowFilter = value)) },
+                        trailing = { RadioButton(selected = vm.settings.flowFilter == value, onClick = { vm.saveSettings(vm.settings.copy(flowFilter = value)) }) },
+                    )
+                }
+                FhDivider()
+                Text(
+                    Strings.t("default_view"),
+                    Modifier.padding(start = 16.dp, top = 6.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                listOf("days" to "by_days", "articles" to "by_articles").forEach { (value, key) ->
+                    FhSettingsRow(
+                        headline = Strings.t(key),
+                        onClick = { vm.saveSettings(vm.settings.copy(flowView = value)) },
+                        trailing = { RadioButton(selected = vm.settings.flowView == value, onClick = { vm.saveSettings(vm.settings.copy(flowView = value)) }) },
+                    )
+                }
             }
         }
         item { FhSectionHeader(Strings.t("language")) }
@@ -152,23 +180,36 @@ fun SettingsScreen(
                     onClick = { showArticle = true },
                     trailing = { Chevron() },
                 )
-                vm.articles.forEach { a ->
+                val grouped = listOf(
+                    "articles_expenses" to vm.articles.filter { it.kind == ArticleKind.EXPENSE },
+                    "articles_income" to vm.articles.filter { it.kind == ArticleKind.INCOME },
+                ).filter { it.second.isNotEmpty() }
+                grouped.forEach { (labelKey, arts) ->
                     FhDivider()
-                    FhSettingsRow(
-                        headline = a.name,
-                        supporting = "${if (a.kind == ArticleKind.INCOME) Strings.t("income") else Strings.t("expense")}${if (a.temporal) ", ${Strings.t("temporal")}" else ""}${if (a.critical) ", ${Strings.t("critical")}" else ""}" +
-                            if (vm.articleEntryCount(a.id) > 0L) " · ${vm.articleEntryCount(a.id)}" else "",
-                        trailing = {
-                            Row {
-                                IconButton(onClick = { editArticle = a }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }
-                                IconButton(onClick = {
-                                    if (!vm.deleteArticle(a.id)) {
-                                        scope.launch { snackbarHostState.showSnackbar(Strings.t("article_in_use")) }
-                                    }
-                                }) { Icon(Icons.Default.Delete, contentDescription = Strings.t("delete")) }
-                            }
-                        },
+                    Text(
+                        Strings.t(labelKey),
+                        Modifier.padding(start = 16.dp, top = 6.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    arts.forEach { a ->
+                        FhDivider()
+                        FhSettingsRow(
+                            headline = a.name,
+                            supporting = "${if (a.temporal) "${Strings.t("temporal")}, " else ""}${if (a.critical) Strings.t("critical") else ""}" +
+                                if (vm.articleEntryCount(a.id) > 0L) " · ${vm.articleEntryCount(a.id)}" else "",
+                            trailing = {
+                                Row {
+                                    IconButton(onClick = { editArticle = a }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }
+                                    IconButton(onClick = {
+                                        if (!vm.deleteArticle(a.id)) {
+                                            scope.launch { snackbarHostState.showSnackbar(Strings.t("article_in_use")) }
+                                        }
+                                    }) { Icon(Icons.Default.Delete, contentDescription = Strings.t("delete")) }
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }

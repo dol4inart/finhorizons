@@ -42,6 +42,8 @@ class CoreRepository(private val db: AppDatabase) {
         highlightFact = meta("hl_fact") == "1",
         appVersion = meta("app_last_version") ?: "",
         dynamicColor = meta("dynamic_color") != "0",
+        flowFilter = meta("flow_filter") ?: "all",
+        flowView = meta("flow_view") ?: "days",
     )
 
     fun saveSettings(settings: Settings) {
@@ -51,6 +53,8 @@ class CoreRepository(private val db: AppDatabase) {
         setMeta("ui_theme", settings.theme)
         setMeta("hl_fact", if (settings.highlightFact) "1" else "0")
         setMeta("dynamic_color", if (settings.dynamicColor) "1" else "0")
+        setMeta("flow_filter", settings.flowFilter)
+        setMeta("flow_view", settings.flowView)
     }
 
     fun articles(): List<Article> = queries.selectAllArticles().executeAsList().map { it.toArticle() }

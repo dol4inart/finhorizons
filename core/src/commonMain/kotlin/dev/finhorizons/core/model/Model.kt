@@ -95,4 +95,6 @@ data class Settings(
     val highlightFact: Boolean,
     val appVersion: String,
     val dynamicColor: Boolean = true,
+    val flowFilter: String = "all",
+    val flowView: String = "days",
 )

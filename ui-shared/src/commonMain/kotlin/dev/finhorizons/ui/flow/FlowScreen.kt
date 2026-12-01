@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlaylistAddCheck
@@ -33,6 +34,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,8 +57,21 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
-enum class PeriodFilter { ALL, MONTH, WEEK }
-enum class ViewMode { DAYS, ARTICLES }
+enum class PeriodFilter(val raw: String) {
+    ALL("all"), MONTH("month"), WEEK("week");
+
+    companion object {
+        fun fromRaw(v: String): PeriodFilter = values().firstOrNull { it.raw == v } ?: ALL
+    }
+}
+
+enum class ViewMode(val raw: String) {
+    DAYS("days"), ARTICLES("articles");
+
+    companion object {
+        fun fromRaw(v: String): ViewMode = values().firstOrNull { it.raw == v } ?: DAYS
+    }
+}
 
 private val factColor = Color(0xFFFFA07A)
 private val temporalColor = Color(0xFFFFF6C9)
@@ -71,8 +86,16 @@ fun FlowScreen(
     scope: CoroutineScope,
     modifier: Modifier = Modifier,
 ) {
-    var filter by remember { mutableStateOf(PeriodFilter.ALL) }
-    var viewMode by remember { mutableStateOf(ViewMode.DAYS) }
+    var filter by remember { mutableStateOf(PeriodFilter.fromRaw(vm.settings.flowFilter)) }
+    var viewMode by remember { mutableStateOf(ViewMode.fromRaw(vm.settings.flowView)) }
+    fun setFilter(f: PeriodFilter) {
+        filter = f
+        vm.saveSettings(vm.settings.copy(flowFilter = f.raw))
+    }
+    fun setViewMode(v: ViewMode) {
+        viewMode = v
+        vm.saveSettings(vm.settings.copy(flowView = v.raw))
+    }
     var editor by remember { mutableStateOf<EntryEditorState?>(null) }
     var factFor by remember { mutableStateOf<EntryView?>(null) }
     var whatIfOpen by remember { mutableStateOf(false) }
@@ -112,11 +135,11 @@ fun FlowScreen(
                 )
             }
             androidx.compose.material3.DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
-                DropdownMenuItem(text = { Text(Strings.t("all_horizon")) }, onClick = { filter = PeriodFilter.ALL; filterMenu = false })
-                DropdownMenuItem(text = { Text(Strings.t("current_month")) }, onClick = { filter = PeriodFilter.MONTH; filterMenu = false })
-                DropdownMenuItem(text = { Text(Strings.t("current_week")) }, onClick = { filter = PeriodFilter.WEEK; filterMenu = false })
+                DropdownMenuItem(text = { Text(Strings.t("all_horizon")) }, onClick = { setFilter(PeriodFilter.ALL); filterMenu = false })
+                DropdownMenuItem(text = { Text(Strings.t("current_month")) }, onClick = { setFilter(PeriodFilter.MONTH); filterMenu = false })
+                DropdownMenuItem(text = { Text(Strings.t("current_week")) }, onClick = { setFilter(PeriodFilter.WEEK); filterMenu = false })
             }
-            TextButton(onClick = { viewMode = if (viewMode == ViewMode.DAYS) ViewMode.ARTICLES else ViewMode.DAYS }) {
+            TextButton(onClick = { setViewMode(if (viewMode == ViewMode.DAYS) ViewMode.ARTICLES else ViewMode.DAYS) }) {
                 Text(if (viewMode == ViewMode.DAYS) Strings.t("by_days") else Strings.t("by_articles"))
             }
             IconButton(onClick = { whatIfOpen = true }) {
@@ -181,7 +204,25 @@ private fun DaysView(
 ) {
     val byMonth = entries.groupBy { RuFormats.monthKey(it.entry.date) }.toSortedMap()
     val months = vm.months.associateBy { it.month }
-    LazyColumn(Modifier.fillMaxSize()) {
+    val listState = rememberLazyListState()
+    val today = vm.today()
+    LaunchedEffect(Unit) {
+        var index = if (proposals.isNotEmpty() && proposalsVisible) 1 else 0
+        var target = -1
+        outer@ for ((_, monthEntries) in byMonth) {
+            index++
+            for ((date, dayEntries) in monthEntries.groupBy { it.entry.date }.toSortedMap()) {
+                if (date >= today) {
+                    target = index
+                    break@outer
+                }
+                index += 1 + vm.checks.count { it.date == date } + dayEntries.size
+            }
+        }
+        if (target == -1) target = index - 1
+        if (target >= 0) listState.scrollToItem(target)
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = listState) {
         if (proposals.isNotEmpty() && proposalsVisible) {
             item(key = "proposals") {
                 val cs = MaterialTheme.colorScheme
@@ -331,7 +372,22 @@ private fun EntryRow(
 @Composable
 private fun ArticlesView(vm: AppViewModel, entries: List<EntryView>) {
     val byMonth = entries.groupBy { RuFormats.monthKey(it.entry.date) }.toSortedMap()
-    LazyColumn(Modifier.fillMaxSize()) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(Unit) {
+        val currentMonth = RuFormats.monthKey(vm.today())
+        var index = 0
+        var target = -1
+        outer@ for ((monthKey, monthEntries) in byMonth) {
+            if (monthKey >= currentMonth) {
+                target = index
+                break@outer
+            }
+            index += 1 + monthEntries.groupBy { it.articleName }.size
+        }
+        if (target == -1) target = index - 1
+        if (target >= 0) listState.scrollToItem(target)
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = listState) {
         byMonth.forEach { (monthKey, monthEntries) ->
             item(key = "m-$monthKey") {
                 FhSectionHeader(vm.monthLabel(monthKey), Modifier.padding(horizontal = 16.dp))
@@ -371,8 +427,6 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
     var planText by remember { mutableStateOf(existing?.let { Money.formatRu(it.entry.amountK) } ?: "") }
     var factText by remember { mutableStateOf(existing?.entry?.factK?.let { Money.formatRu(it) } ?: "") }
     var note by remember { mutableStateOf(existing?.entry?.note ?: "") }
-    var groupExpanded by remember { mutableStateOf(false) }
-    var group by remember { mutableStateOf(existing?.entry?.group ?: "") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -391,8 +445,27 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
                         modifier = Modifier.fillMaxWidth().menuAnchor(),
                     )
                     androidx.compose.material3.DropdownMenu(expanded = articleExpanded, onDismissRequest = { articleExpanded = false }) {
-                        vm.articles.forEach { a ->
-                            DropdownMenuItem(text = { Text(a.name) }, onClick = { selectedArticle = a.name; useNewArticle = false; articleExpanded = false })
+                        val expenses = vm.articles.filter { it.kind == ArticleKind.EXPENSE }
+                        val incomes = vm.articles.filter { it.kind == ArticleKind.INCOME }
+                        if (expenses.isNotEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text(Strings.t("articles_expenses"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                onClick = {},
+                                enabled = false,
+                            )
+                            expenses.forEach { a ->
+                                DropdownMenuItem(text = { Text(a.name) }, onClick = { selectedArticle = a.name; useNewArticle = false; articleExpanded = false })
+                            }
+                        }
+                        if (incomes.isNotEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text(Strings.t("articles_income"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                onClick = {},
+                                enabled = false,
+                            )
+                            incomes.forEach { a ->
+                                DropdownMenuItem(text = { Text(a.name) }, onClick = { selectedArticle = a.name; useNewArticle = false; articleExpanded = false })
+                            }
                         }
                         DropdownMenuItem(
                             text = { Text("+ ${Strings.t("new_article_name")}") },
@@ -403,34 +476,24 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
                 OutlinedTextField(value = planText, onValueChange = { planText = it }, label = { Text("${Strings.t("plan")}, ₽") }, singleLine = true)
                 OutlinedTextField(value = factText, onValueChange = { factText = it }, label = { Text("${Strings.t("fact")}, ₽ (${Strings.t("fact_zero_note")})") }, singleLine = true)
                 OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text(Strings.t("note")) })
-                ExposedDropdownMenuBox(expanded = groupExpanded, onExpandedChange = { groupExpanded = it }) {
-                    OutlinedTextField(
-                        value = group,
-                        onValueChange = { },
-                        readOnly = true,
-                        label = { Text(Strings.t("group")) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupExpanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor(),
-                    )
-                    androidx.compose.material3.DropdownMenu(expanded = groupExpanded, onDismissRequest = { groupExpanded = false }) {
-                        listOf("", "основной", "временный", "прочее").forEach { g ->
-                            DropdownMenuItem(text = { Text(g.ifEmpty { "—" }) }, onClick = { group = g; groupExpanded = false })
-                        }
-                    }
-                }
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 val date = RuFormats.parseDate(dateText) ?: state.date
-                val planK = Money.parseRu(planText) ?: 0L
-                val factK = Money.parseRu(factText)
+                val rawPlanK = Money.parseRu(planText) ?: 0L
+                val rawFactK = Money.parseRu(factText)
                 val articleName = if (useNewArticle) newArticle else selectedArticle
                 val article = vm.articles.firstOrNull { it.name == articleName }
+                val kind = article?.kind ?: ArticleKind.fromAmount(rawPlanK)
                 val articleId = article?.id ?: run {
-                    vm.addArticle(articleName, ArticleKind.fromAmount(planK), temporal = false, critical = false)
+                    vm.addArticle(articleName, kind, temporal = false, critical = false)
                     vm.articles.first { it.name == articleName }.id
                 }
+                val sign = if (kind == ArticleKind.EXPENSE) -1L else 1L
+                val planK = sign * kotlin.math.abs(rawPlanK)
+                val factK = rawFactK?.let { sign * kotlin.math.abs(it) }
+                val group = existing?.entry?.group ?: ""
                 if (existing == null) {
                     vm.addEntry(date, name, articleId, planK, factK, note, group)
                 } else {
