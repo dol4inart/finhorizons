@@ -120,6 +120,8 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     fun articleEntryCount(articleId: Long): Long = repo.articleEntryCount(articleId)
 
+    fun articleEntryCountByName(name: String): Long = entries.count { it.articleName == name }
+
     fun deleteArticle(articleId: Long): Boolean {
         if (repo.articleEntryCount(articleId) > 0L) return false
         repo.deleteArticle(articleId)

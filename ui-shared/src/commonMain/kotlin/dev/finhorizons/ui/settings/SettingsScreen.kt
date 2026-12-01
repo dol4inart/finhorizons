@@ -2,22 +2,35 @@ package dev.finhorizons.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TableView
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.finance.RuFormats
@@ -42,6 +54,10 @@ import dev.finhorizons.core.model.CheckPoint
 import dev.finhorizons.core.model.Money
 import dev.finhorizons.core.model.RecurringPeriod
 import dev.finhorizons.core.model.RecurringRule
+import dev.finhorizons.ui.components.FhCard
+import dev.finhorizons.ui.components.FhDivider
+import dev.finhorizons.ui.components.FhSectionHeader
+import dev.finhorizons.ui.components.FhSettingsRow
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -64,95 +80,126 @@ fun SettingsScreen(
     var editRule by remember { mutableStateOf<RecurringRule?>(null) }
     var showPillow by remember { mutableStateOf(false) }
 
-    LazyColumn(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    LazyColumn(
+        modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        item { FhSectionHeader(Strings.t("start")) }
         item {
-            Section(Strings.t("start")) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "${Strings.t("start_balance")}: ${vm.money(vm.startK)}\n${Strings.t("start_date")}: ${RuFormats.formatDate(vm.settings.periodStart)}",
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium,
+            FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                FhSettingsRow(
+                    headline = "${Strings.t("start_balance")}: ${vm.money(vm.startK)}",
+                    supporting = "${Strings.t("start_date")}: ${RuFormats.formatDate(vm.settings.periodStart)}",
+                    icon = Icons.Default.PlayArrow,
+                    onClick = { showStart = true },
+                    trailing = { Chevron() },
+                )
+            }
+        }
+        item { FhSectionHeader(Strings.t("section_theme")) }
+        item {
+            FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                listOf("light" to "theme_light", "dark" to "theme_dark", "auto" to "theme_auto").forEachIndexed { i, (value, key) ->
+                    if (i > 0) FhDivider()
+                    FhSettingsRow(
+                        headline = Strings.t(key),
+                        onClick = { vm.saveSettings(vm.settings.copy(theme = value)) },
+                        trailing = { RadioButton(selected = vm.settings.theme == value, onClick = { vm.saveSettings(vm.settings.copy(theme = value)) }) },
                     )
-                    TextButton(onClick = { showStart = true }) { Text(Strings.t("edit_entry")) }
                 }
+                FhDivider()
+                FhSettingsRow(
+                    headline = Strings.t("dynamic_color"),
+                    icon = Icons.Default.ColorLens,
+                    trailing = { Switch(checked = vm.settings.dynamicColor, onCheckedChange = { vm.saveSettings(vm.settings.copy(dynamicColor = it)) }) },
+                )
             }
         }
+        item { FhSectionHeader(Strings.t("section_flow_appearance")) }
         item {
-            Section(Strings.t("section_theme")) {
-                listOf("light" to "theme_light", "dark" to "theme_dark", "auto" to "theme_auto").forEach { (value, key) ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
-                            selected = vm.settings.theme == value,
-                            onClick = { vm.saveSettings(vm.settings.copy(theme = value)) },
-                        )
-                        Text(Strings.t(key), Modifier.padding(start = 4.dp))
-                    }
-                }
+            FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                FhSettingsRow(
+                    headline = Strings.t("highlight_fact"),
+                    icon = Icons.Default.Visibility,
+                    trailing = { Switch(checked = vm.settings.highlightFact, onCheckedChange = { vm.saveSettings(vm.settings.copy(highlightFact = it)) }) },
+                )
             }
         }
+        item { FhSectionHeader(Strings.t("language")) }
         item {
-            Section(Strings.t("section_theme")) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = vm.settings.dynamicColor, onCheckedChange = { vm.saveSettings(vm.settings.copy(dynamicColor = it)) })
-                    Text(Strings.t("dynamic_color"), Modifier.padding(start = 8.dp))
-                }
+            FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                FhSettingsRow(
+                    headline = "Русский",
+                    icon = Icons.Default.Language,
+                    onClick = { Strings.lang = "ru" },
+                    trailing = { RadioButton(selected = Strings.lang == "ru", onClick = { Strings.lang = "ru" }) },
+                )
+                FhDivider()
+                FhSettingsRow(
+                    headline = "English",
+                    onClick = { Strings.lang = "en" },
+                    trailing = { RadioButton(selected = Strings.lang == "en", onClick = { Strings.lang = "en" }) },
+                )
             }
         }
+        item { FhSectionHeader(Strings.t("articles")) }
         item {
-            Section(Strings.t("section_flow_appearance")) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = vm.settings.highlightFact, onCheckedChange = { vm.saveSettings(vm.settings.copy(highlightFact = it)) })
-                    Text(Strings.t("highlight_fact"), Modifier.padding(start = 8.dp))
-                }
-            }
-        }
-        item {
-            Section(Strings.t("language")) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = Strings.lang == "ru", onClick = { Strings.lang = "ru" })
-                    Text("Русский", Modifier.padding(start = 4.dp))
-                    RadioButton(selected = Strings.lang == "en", onClick = { Strings.lang = "en" }, modifier = Modifier.padding(start = 16.dp))
-                    Text("English", Modifier.padding(start = 4.dp))
-                }
-            }
-        }
-        item {
-            Section(Strings.t("articles")) {
-                TextButton(onClick = { showArticle = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(Strings.t("add_article")) }
+            FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                FhSettingsRow(
+                    headline = Strings.t("add_article"),
+                    icon = Icons.Default.Add,
+                    onClick = { showArticle = true },
+                    trailing = { Chevron() },
+                )
                 vm.articles.forEach { a ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "${a.name} — ${if (a.kind == ArticleKind.INCOME) Strings.t("income") else Strings.t("expense")}${if (a.temporal) ", ${Strings.t("temporal")}" else ""}${if (a.critical) ", ${Strings.t("critical")}" else ""}",
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        IconButton(onClick = { editArticle = a }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }
-                        IconButton(onClick = {
-                            if (!vm.deleteArticle(a.id)) {
-                                scope.launch { snackbarHostState.showSnackbar(Strings.t("article_in_use")) }
+                    FhDivider()
+                    FhSettingsRow(
+                        headline = a.name,
+                        supporting = "${if (a.kind == ArticleKind.INCOME) Strings.t("income") else Strings.t("expense")}${if (a.temporal) ", ${Strings.t("temporal")}" else ""}${if (a.critical) ", ${Strings.t("critical")}" else ""}" +
+                            if (vm.articleEntryCount(a.id) > 0L) " · ${vm.articleEntryCount(a.id)}" else "",
+                        trailing = {
+                            Row {
+                                IconButton(onClick = { editArticle = a }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }
+                                IconButton(onClick = {
+                                    if (!vm.deleteArticle(a.id)) {
+                                        scope.launch { snackbarHostState.showSnackbar(Strings.t("article_in_use")) }
+                                    }
+                                }) { Icon(Icons.Default.Delete, contentDescription = Strings.t("delete")) }
                             }
-                        }) { Icon(Icons.Default.Delete, contentDescription = Strings.t("delete")) }
-                    }
+                        },
+                    )
                 }
             }
         }
+        item { FhSectionHeader(Strings.t("export")) }
         item {
-            Section(Strings.t("export")) {
-                Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { vm.platform.shareBytes(vm.exportCsvBytes(), "money_plan.csv", "text/csv") }, modifier = Modifier.fillMaxWidth()) { Text(Strings.t("export_csv")) }
-                    Button(onClick = { vm.platform.shareBytes(vm.exportXlsxBytes(), "money_plan.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }, modifier = Modifier.fillMaxWidth()) { Text(Strings.t("export_xlsx")) }
-                    Button(onClick = { vm.shareDb() }, modifier = Modifier.fillMaxWidth()) { Text(Strings.t("share_db")) }
-                    Button(onClick = {
+            FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                FhSettingsRow(
+                    headline = Strings.t("export_csv"),
+                    icon = Icons.Default.TableView,
+                    onClick = { vm.platform.shareBytes(vm.exportCsvBytes(), "money_plan.csv", "text/csv") },
+                    trailing = { Chevron() },
+                )
+                FhDivider()
+                FhSettingsRow(
+                    headline = Strings.t("export_xlsx"),
+                    icon = Icons.Default.GridOn,
+                    onClick = { vm.platform.shareBytes(vm.exportXlsxBytes(), "money_plan.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") },
+                    trailing = { Chevron() },
+                )
+                FhDivider()
+                FhSettingsRow(
+                    headline = Strings.t("share_db"),
+                    icon = Icons.Default.Share,
+                    onClick = { vm.shareDb() },
+                    trailing = { Chevron() },
+                )
+                FhDivider()
+                FhSettingsRow(
+                    headline = Strings.t("import_db"),
+                    icon = Icons.Default.FileDownload,
+                    onClick = {
                         scope.launch {
                             val picked = vm.platform.pickBytes("*/*")
                             if (picked != null) {
@@ -160,49 +207,81 @@ fun SettingsScreen(
                                 snackbarHostState.showSnackbar(Strings.t(if (ok) "import_db_done" else "import_db_bad"))
                             }
                         }
-                    }, modifier = Modifier.fillMaxWidth()) { Text(Strings.t("import_db")) }
-                    Button(onClick = { vm.backupNow(); scope.launch { snackbarHostState.showSnackbar(Strings.t("backup_done")) } }, modifier = Modifier.fillMaxWidth()) { Text(Strings.t("backup_now")) }
-                }
+                    },
+                    trailing = { Chevron() },
+                )
+                FhDivider()
+                FhSettingsRow(
+                    headline = Strings.t("backup_now"),
+                    icon = Icons.Default.Save,
+                    onClick = { vm.backupNow(); scope.launch { snackbarHostState.showSnackbar(Strings.t("backup_done")) } },
+                    trailing = { Chevron() },
+                )
             }
         }
+        item { FhSectionHeader(Strings.t("pillow")) }
         item {
-            Section(Strings.t("pillow")) {
-                Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalanceK())}\n${Strings.t("pillow_start")}: ${vm.money(vm.pillowStartK())}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { showPillow = true }) { Text(Strings.t("edit_entry")) }
-                }
-                Text(Strings.t("pillow_hint"), Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                FhSettingsRow(
+                    headline = "${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalanceK())}",
+                    supporting = "${Strings.t("pillow_start")}: ${vm.money(vm.pillowStartK())}",
+                    icon = Icons.Default.Savings,
+                    onClick = { showPillow = true },
+                    trailing = { Chevron() },
+                )
+                Text(
+                    Strings.t("pillow_hint"),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
+        item { FhSectionHeader(Strings.t("recurring")) }
         item {
-            Section(Strings.t("recurring")) {
-                TextButton(onClick = { showRule = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(Strings.t("add_rule")) }
+            FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                FhSettingsRow(
+                    headline = Strings.t("add_rule"),
+                    icon = Icons.Default.Repeat,
+                    onClick = { showRule = true },
+                    trailing = { Chevron() },
+                )
                 vm.recurring.forEach { r ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("${r.name} — ${vm.money(r.amountK)}, ${r.period.raw} ×${r.everyN}, с ${RuFormats.formatDate(r.startDate)}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        IconButton(onClick = { editRule = r }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }
-                        IconButton(onClick = { vm.deleteRecurring(r.id) }) { Icon(Icons.Default.Delete, contentDescription = Strings.t("delete")) }
-                    }
+                    FhDivider()
+                    FhSettingsRow(
+                        headline = r.name,
+                        supporting = "${vm.money(r.amountK)}, ${r.period.raw} ×${r.everyN}, с ${RuFormats.formatDate(r.startDate)}",
+                        trailing = {
+                            Row {
+                                IconButton(onClick = { editRule = r }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }
+                                IconButton(onClick = { vm.deleteRecurring(r.id) }) { Icon(Icons.Default.Delete, contentDescription = Strings.t("delete")) }
+                            }
+                        },
+                    )
                 }
             }
         }
+        item { FhSectionHeader(Strings.t("checks")) }
         item {
-            Section(Strings.t("checks")) {
-                TextButton(onClick = { showCheck = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(Strings.t("add_check")) }
+            FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                FhSettingsRow(
+                    headline = Strings.t("add_check"),
+                    icon = Icons.Default.Flag,
+                    onClick = { showCheck = true },
+                    trailing = { Chevron() },
+                )
                 vm.checks.forEach { c ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("★ ${RuFormats.formatDate(c.date)} — ${c.title}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        IconButton(onClick = { editCheck = c }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }
-                        IconButton(onClick = { vm.deleteCheck(c.id) }) { Icon(Icons.Default.Delete, contentDescription = Strings.t("delete")) }
-                    }
+                    FhDivider()
+                    FhSettingsRow(
+                        headline = "${RuFormats.formatDate(c.date)} — ${c.title}",
+                        supporting = c.note.ifEmpty { null },
+                        trailing = {
+                            Row {
+                                IconButton(onClick = { editCheck = c }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }
+                                IconButton(onClick = { vm.deleteCheck(c.id) }) { Icon(Icons.Default.Delete, contentDescription = Strings.t("delete")) }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -219,12 +298,8 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(title, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.titleMedium)
-        content()
-        HorizontalDivider()
-    }
+private fun Chevron() {
+    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -265,17 +340,17 @@ private fun ArticleDialog(vm: AppViewModel, article: Article?, onDismiss: () -> 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text(Strings.t("name")) }, singleLine = true)
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     RadioButton(selected = kind == ArticleKind.INCOME, onClick = { kind = ArticleKind.INCOME })
                     Text(Strings.t("income"))
                     RadioButton(selected = kind == ArticleKind.EXPENSE, onClick = { kind = ArticleKind.EXPENSE }, modifier = Modifier.padding(start = 16.dp))
                     Text(Strings.t("expense"))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Checkbox(temporal, { temporal = it })
                     Text(Strings.t("temporal"), Modifier.padding(start = 4.dp))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Checkbox(critical, { critical = it })
                     Text(Strings.t("critical"), Modifier.padding(start = 4.dp))
                 }

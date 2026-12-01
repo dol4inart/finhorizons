@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +45,8 @@ import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.model.ArticleKind
 import dev.finhorizons.core.model.EntryView
 import dev.finhorizons.core.model.Money
+import dev.finhorizons.ui.components.FhCard
+import dev.finhorizons.ui.components.FhSectionHeader
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -182,11 +185,10 @@ private fun DaysView(
         if (proposals.isNotEmpty() && proposalsVisible) {
             item(key = "proposals") {
                 val cs = MaterialTheme.colorScheme
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(cs.secondaryContainer)
-                        .padding(8.dp),
+                FhCard(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    color = cs.secondaryContainer,
+                    contentPadding = PaddingValues(12.dp),
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("${Strings.t("proposals_title")}: ${proposals.size}", color = cs.onSecondaryContainer, style = MaterialTheme.typography.titleSmall)
@@ -209,26 +211,24 @@ private fun DaysView(
         byMonth.forEach { (monthKey, monthEntries) ->
             item(key = "m-$monthKey") {
                 val summary = months[monthKey]
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.primaryContainer)
-                        .padding(8.dp),
-                ) {
-                    Text(vm.monthLabel(monthKey), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                val cs = MaterialTheme.colorScheme
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    FhSectionHeader(vm.monthLabel(monthKey))
                     if (summary != null) {
                         val (fInc, fExp) = vm.monthFactSums(monthKey)
                         Text(
                             "${Strings.t("month_income")}: ${vm.money(summary.incomePlanK)} / ${vm.money(fInc)} · ${Strings.t("month_expense")}: ${vm.money(summary.expensePlanK)} / ${vm.money(fExp)} · ${Strings.t("month_end")}: ${vm.money(summary.endEffK)}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = cs.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
                         )
                         val bottom = summary.bottomEff
                         if (bottom != null) {
                             Text(
                                 "${Strings.t("bottom")}: ${vm.money(bottom.valueK)} (${RuFormats.formatDate(bottom.date)} — ${bottom.cause})",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = if (bottom.valueK < 0) cs.error else cs.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
                             )
                         }
                     }
@@ -334,7 +334,7 @@ private fun ArticlesView(vm: AppViewModel, entries: List<EntryView>) {
     LazyColumn(Modifier.fillMaxSize()) {
         byMonth.forEach { (monthKey, monthEntries) ->
             item(key = "m-$monthKey") {
-                Text(vm.monthLabel(monthKey), Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                FhSectionHeader(vm.monthLabel(monthKey), Modifier.padding(horizontal = 16.dp))
             }
             val byArticle = monthEntries.groupBy { it.articleName }.toSortedMap()
             byArticle.forEach { (article, list) ->

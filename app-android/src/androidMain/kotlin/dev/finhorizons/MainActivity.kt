@@ -26,10 +26,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyHighRefreshRate() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val mode = windowManager.defaultDisplay?.supportedModes?.maxByOrNull { it.refreshRate }
-            if (mode != null) {
-                window.attributes = window.attributes.apply { preferredDisplayModeId = mode.modeId }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val display = windowManager.defaultDisplay ?: return
+        val current = display.mode
+        val modes = display.supportedModes
+        val sameResolution = modes.filter {
+            it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight
+        }
+        val best = (if (sameResolution.isNotEmpty()) sameResolution else modes).maxByOrNull { it.refreshRate }
+            ?: return
+        val attrs = window.attributes
+        if (attrs.preferredDisplayModeId != best.modeId) {
+            window.attributes = attrs.apply {
+                preferredDisplayModeId = best.modeId
+                @Suppress("DEPRECATION")
+                preferredRefreshRate = best.refreshRate
             }
         }
     }
