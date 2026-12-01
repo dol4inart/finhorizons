@@ -38,8 +38,10 @@ import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.model.Article
 import dev.finhorizons.core.model.ArticleKind
+import dev.finhorizons.core.model.CheckPoint
 import dev.finhorizons.core.model.Money
 import dev.finhorizons.core.model.RecurringPeriod
+import dev.finhorizons.core.model.RecurringRule
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +59,9 @@ fun SettingsScreen(
     var showArticle by remember { mutableStateOf(false) }
     var editArticle by remember { mutableStateOf<Article?>(null) }
     var showCheck by remember { mutableStateOf(false) }
+    var editCheck by remember { mutableStateOf<CheckPoint?>(null) }
     var showRule by remember { mutableStateOf(false) }
+    var editRule by remember { mutableStateOf<RecurringRule?>(null) }
     var showPillow by remember { mutableStateOf(false) }
 
     LazyColumn(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -164,16 +168,25 @@ fun SettingsScreen(
         item {
             Section(Strings.t("pillow")) {
                 Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalanceK())}", Modifier.weight(1f))
-                    TextButton(onClick = { showPillow = true }) { Text(Strings.t("apply")) }
+                    Text("${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalanceK())}\n${Strings.t("pillow_start")}: ${vm.money(vm.pillowStartK())}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { showPillow = true }) { Text(Strings.t("edit_entry")) }
                 }
+                Text(Strings.t("pillow_hint"), Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
             Section(Strings.t("recurring")) {
                 TextButton(onClick = { showRule = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(Strings.t("add_rule")) }
                 vm.recurring.forEach { r ->
-                    Text("${r.name} — ${vm.money(r.amountK)}, ${r.period.raw} ×${r.everyN}, с ${RuFormats.formatDate(r.startDate)}", Modifier.padding(horizontal = 12.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("${r.name} — ${vm.money(r.amountK)}, ${r.period.raw} ×${r.everyN}, с ${RuFormats.formatDate(r.startDate)}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        IconButton(onClick = { editRule = r }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }
+                        IconButton(onClick = { vm.deleteRecurring(r.id) }) { Icon(Icons.Default.Delete, contentDescription = Strings.t("delete")) }
+                    }
                 }
             }
         }
@@ -181,7 +194,15 @@ fun SettingsScreen(
             Section(Strings.t("checks")) {
                 TextButton(onClick = { showCheck = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(Strings.t("add_check")) }
                 vm.checks.forEach { c ->
-                    Text("★ ${RuFormats.formatDate(c.date)} — ${c.title}", Modifier.padding(horizontal = 12.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("★ ${RuFormats.formatDate(c.date)} — ${c.title}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        IconButton(onClick = { editCheck = c }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }
+                        IconButton(onClick = { vm.deleteCheck(c.id) }) { Icon(Icons.Default.Delete, contentDescription = Strings.t("delete")) }
+                    }
                 }
             }
         }
@@ -190,9 +211,11 @@ fun SettingsScreen(
     if (showStart) StartDialog(vm, onDismiss = { showStart = false })
     if (showArticle) ArticleDialog(vm, article = null, onDismiss = { showArticle = false })
     editArticle?.let { a -> ArticleDialog(vm, article = a, onDismiss = { editArticle = null }) }
-    if (showCheck) CheckDialog(vm, onDismiss = { showCheck = false })
-    if (showRule) RuleDialog(vm, onDismiss = { showRule = false })
-    if (showPillow) PillowDialog(vm, onDismiss = { showPillow = false })
+    if (showCheck) CheckDialog(vm, check = null, onDismiss = { showCheck = false })
+    editCheck?.let { c -> CheckDialog(vm, check = c, onDismiss = { editCheck = null }) }
+    if (showRule) RuleDialog(vm, rule = null, onDismiss = { showRule = false })
+    editRule?.let { r -> RuleDialog(vm, rule = r, onDismiss = { editRule = null }) }
+    if (showPillow) PillowStartDialog(vm, onDismiss = { showPillow = false })
 }
 
 @Composable
@@ -272,13 +295,13 @@ private fun ArticleDialog(vm: AppViewModel, article: Article?, onDismiss: () -> 
 }
 
 @Composable
-private fun CheckDialog(vm: AppViewModel, onDismiss: () -> Unit) {
-    var date by remember { mutableStateOf(RuFormats.formatDate(vm.today())) }
-    var title by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+private fun CheckDialog(vm: AppViewModel, check: CheckPoint?, onDismiss: () -> Unit) {
+    var date by remember { mutableStateOf(RuFormats.formatDate(check?.date ?: vm.today())) }
+    var title by remember { mutableStateOf(check?.title ?: "") }
+    var note by remember { mutableStateOf(check?.note ?: "") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(Strings.t("add_check")) },
+        title = { Text(if (check == null) Strings.t("add_check") else Strings.t("edit_entry")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(date, { date = it }, label = { Text(Strings.t("date")) }, singleLine = true)
@@ -288,8 +311,11 @@ private fun CheckDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                val d = RuFormats.parseDate(date) ?: vm.today()
-                if (title.isNotBlank()) vm.addCheck(d, title.trim(), note)
+                val d = RuFormats.parseDate(date) ?: (check?.date ?: vm.today())
+                if (title.isNotBlank()) {
+                    if (check == null) vm.addCheck(d, title.trim(), note)
+                    else vm.updateCheck(check, d, title.trim(), note)
+                }
                 onDismiss()
             }) { Text(Strings.t("save")) }
         },
@@ -299,19 +325,19 @@ private fun CheckDialog(vm: AppViewModel, onDismiss: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RuleDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+private fun RuleDialog(vm: AppViewModel, rule: RecurringRule?, onDismiss: () -> Unit) {
     var articleExpanded by remember { mutableStateOf(false) }
-    var article by remember { mutableStateOf(vm.articles.firstOrNull()?.name ?: "") }
-    var name by remember { mutableStateOf("") }
-    var amount by remember { mutableStateOf("") }
+    var article by remember { mutableStateOf(rule?.let { r -> vm.articles.firstOrNull { it.id == r.articleId }?.name } ?: vm.articles.firstOrNull()?.name ?: "") }
+    var name by remember { mutableStateOf(rule?.name ?: "") }
+    var amount by remember { mutableStateOf(rule?.let { Money.formatRu(it.amountK) } ?: "") }
     var periodExpanded by remember { mutableStateOf(false) }
-    var period by remember { mutableStateOf(RecurringPeriod.MONTHLY) }
-    var everyN by remember { mutableStateOf("1") }
-    var start by remember { mutableStateOf(RuFormats.formatDate(vm.today())) }
-    var note by remember { mutableStateOf("") }
+    var period by remember { mutableStateOf(rule?.period ?: RecurringPeriod.MONTHLY) }
+    var everyN by remember { mutableStateOf(rule?.everyN?.toString() ?: "1") }
+    var start by remember { mutableStateOf(RuFormats.formatDate(rule?.startDate ?: vm.today())) }
+    var note by remember { mutableStateOf(rule?.note ?: "") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(Strings.t("add_rule")) },
+        title = { Text(if (rule == null) Strings.t("add_rule") else Strings.t("edit_entry")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ExposedDropdownMenuBox(expanded = articleExpanded, onExpandedChange = { articleExpanded = it }) {
@@ -336,8 +362,11 @@ private fun RuleDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(onClick = {
                 val a = vm.articles.firstOrNull { it.name == article } ?: return@TextButton
-                val d = RuFormats.parseDate(start) ?: vm.today()
-                vm.addRecurring(a.id, name.ifBlank { a.name }, Money.parseRu(amount) ?: 0L, period, everyN.toLongOrNull() ?: 1L, d, note)
+                val d = RuFormats.parseDate(start) ?: (rule?.startDate ?: vm.today())
+                val parsedAmount = Money.parseRu(amount) ?: 0L
+                val parsedN = everyN.toLongOrNull() ?: 1L
+                if (rule == null) vm.addRecurring(a.id, name.ifBlank { a.name }, parsedAmount, period, parsedN, d, note)
+                else vm.updateRecurring(rule, a.id, name.ifBlank { a.name }, parsedAmount, period, parsedN, d, note)
                 onDismiss()
             }) { Text(Strings.t("save")) }
         },
@@ -346,19 +375,16 @@ private fun RuleDialog(vm: AppViewModel, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun PillowDialog(vm: AppViewModel, onDismiss: () -> Unit) {
-    var amount by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(RuFormats.formatDate(vm.today())) }
+private fun PillowStartDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    var start by remember { mutableStateOf(Money.formatRu(vm.pillowStartK())) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(Strings.t("pillow")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalanceK())}")
-                OutlinedTextField(date, { date = it }, label = { Text(Strings.t("date")) }, singleLine = true)
-                OutlinedTextField(amount, { amount = it }, label = { Text("${Strings.t("amount")}, ₽ (>0 — ${Strings.t("pillow_in")}, <0 — ${Strings.t("pillow_out")})") }, singleLine = true)
-                OutlinedTextField(note, { note = it }, label = { Text(Strings.t("note")) })
+                OutlinedTextField(start, { start = it }, label = { Text("${Strings.t("pillow_start")}, ₽") }, singleLine = true)
+                Text(Strings.t("pillow_hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 vm.pillowOps.sortedByDescending { it.date }.take(10).forEach { op ->
                     Text("${RuFormats.formatDate(op.date)} ${vm.money(op.amountK)} ${op.note}", style = MaterialTheme.typography.bodySmall)
                 }
@@ -366,9 +392,7 @@ private fun PillowDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                val k = Money.parseRu(amount) ?: 0L
-                val d = RuFormats.parseDate(date) ?: vm.today()
-                if (k != 0L) vm.pillowTransfer(d, k, note)
+                vm.setPillowStart(Money.parseRu(start) ?: vm.pillowStartK())
                 onDismiss()
             }) { Text(Strings.t("save")) }
         },

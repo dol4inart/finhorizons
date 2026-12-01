@@ -19,6 +19,13 @@ class CoreRepository(private val db: AppDatabase) {
 
     val queries get() = db.appDatabaseQueries
 
+    private fun articleNameById(id: Long): String? = queries.selectArticleById(id).executeAsOneOrNull()?.name
+
+    private fun syncPillowOp(entryId: Long, date: LocalDate, amountK: Long, note: String, isPillow: Boolean) {
+        queries.deletePillowOpByEntry(entryId)
+        if (isPillow) insertPillowOp(date, -amountK, note, entryId)
+    }
+
     fun transaction(block: TransactionWithoutReturn.() -> Unit) {
         db.transaction { block() }
     }
@@ -92,7 +99,9 @@ class CoreRepository(private val db: AppDatabase) {
             sort_order = sortOrder,
             fact = factK?.let { Money.toRoubles(it) },
         )
-        return queries.selectAllEntries().executeAsList().last().id
+        val id = queries.lastInsertId().executeAsOne()
+        syncPillowOp(id, date, amountK, note, articleNameById(articleId) == PILLOW_ARTICLE)
+        return id
     }
 
     fun updateEntry(entry: Entry, articleId: Long = entry.articleId) {
@@ -107,6 +116,7 @@ class CoreRepository(private val db: AppDatabase) {
             fact = entry.factK?.let { Money.toRoubles(it) },
             id = entry.id,
         )
+        syncPillowOp(entry.id, entry.date, entry.amountK, entry.note, articleNameById(articleId) == PILLOW_ARTICLE)
     }
 
     fun setFact(id: Long, factK: Long?) {
@@ -154,19 +164,38 @@ class CoreRepository(private val db: AppDatabase) {
         PillowOp(it.id, RuFormats.parseDate(it.date) ?: LocalDate(2000, 1, 1), Money.fromRoubles(it.amount), it.note, it.entry_id)
     }
 
-    fun pillowBalanceK(): Long = pillowOps().sumOf { it.amountK }
+    fun pillowStartK(): Long = meta("pillow_start")?.let { Money.parseRu(it) } ?: 0L
+
+    fun setPillowStart(amountK: Long) = setMeta("pillow_start", Money.formatRu(amountK))
+
+    fun pillowBalanceK(): Long = pillowStartK() - Money.fromRoubles(queries.pillowEntriesSum().executeAsOne())
 
     fun insertPillowOp(date: LocalDate, amountK: Long, note: String, entryId: Long?) {
         queries.insertPillowOp(date.toString(), Money.toRoubles(amountK), note, entryId)
     }
 
-    fun pillowTransfer(date: LocalDate, amountK: Long, note: String) {
-        val articleId = ensureArticle("Подушка", -amountK)
-        insertEntry(date, "Подушка", articleId, -amountK, null, note, "", nextSortOrder(date))
-        insertPillowOp(date, amountK, note, lastInsertId())
+    fun updateCheck(check: CheckPoint) {
+        queries.updateCheck(check.date.toString(), check.title, check.note, check.id)
+    }
+
+    fun updateRecurringRule(rule: RecurringRule) {
+        queries.updateRecurringRule(
+            article_id = rule.articleId,
+            name = rule.name,
+            amount = Money.toRoubles(rule.amountK),
+            period = rule.period.raw,
+            every_n = rule.everyN,
+            start_date = rule.startDate.toString(),
+            note = rule.note,
+            id = rule.id,
+        )
     }
 
     fun deletePillowOp(id: Long) = queries.deletePillowOp(id)
+
+    companion object {
+        const val PILLOW_ARTICLE = "Подушка"
+    }
 
     fun recurringRules(): List<RecurringRule> = queries.selectRecurringRules().executeAsList().map {
         RecurringRule(

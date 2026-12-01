@@ -132,20 +132,37 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         reload()
     }
 
+    fun updateCheck(check: CheckPoint, date: LocalDate, title: String, note: String) {
+        repo.updateCheck(check.copy(date = date, title = title, note = note))
+        reload()
+    }
+
     fun deleteCheck(id: Long) {
         repo.deleteCheck(id)
         reload()
     }
 
-    fun pillowBalanceK(): Long = pillowOps.sumOf { it.amountK }
+    fun pillowStartK(): Long = repo.pillowStartK()
 
-    fun pillowTransfer(date: LocalDate, amountK: Long, note: String) {
-        repo.pillowTransfer(date, amountK, note)
+    fun setPillowStart(amountK: Long) {
+        repo.setPillowStart(amountK)
         reload()
     }
 
+    fun pillowBalanceK(): Long = repo.pillowBalanceK()
+
     fun addRecurring(articleId: Long, name: String, amountK: Long, period: RecurringPeriod, everyN: Long, startDate: LocalDate, note: String) {
         repo.insertRecurringRule(articleId, name, amountK, period, everyN, startDate, note)
+        reload()
+    }
+
+    fun updateRecurring(rule: RecurringRule, articleId: Long, name: String, amountK: Long, period: RecurringPeriod, everyN: Long, startDate: LocalDate, note: String) {
+        repo.updateRecurringRule(rule.copy(articleId = articleId, name = name, amountK = amountK, period = period, everyN = everyN, startDate = startDate, note = note))
+        reload()
+    }
+
+    fun deleteRecurring(id: Long) {
+        repo.deleteRecurringRule(id)
         reload()
     }
 

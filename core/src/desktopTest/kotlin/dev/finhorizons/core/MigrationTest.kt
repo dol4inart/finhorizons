@@ -51,11 +51,13 @@ class MigrationTest {
         assertEquals(-50025L, entries[0].entry.amountK)
         assertEquals(-48000L, entries[0].entry.factK)
 
-        val entryId = repo.insertEntry(kotlinx.datetime.LocalDate(2026, 12, 1), "в подушку", 1L, -10000L, null, "test", "", 1.0)
-        repo.insertPillowOp(kotlinx.datetime.LocalDate(2026, 12, 1), 10000L, "test", entryId)
-        assertEquals(10000L, repo.pillowBalanceK())
+        repo.setPillowStart(5000L)
+        assertEquals(5000L, repo.pillowBalanceK())
+        val pillowArticle = repo.ensureArticle("Подушка", -10000L)
+        val entryId = repo.insertEntry(kotlinx.datetime.LocalDate(2026, 12, 1), "в подушку", pillowArticle, -10000L, null, "test", "", 1.0)
+        assertEquals(15000L, repo.pillowBalanceK())
         repo.deleteEntry(entryId)
-        assertEquals(0L, repo.pillowBalanceK())
+        assertEquals(5000L, repo.pillowBalanceK())
         driver.close()
     }
 
