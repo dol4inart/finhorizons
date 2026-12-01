@@ -57,7 +57,7 @@ class MigrationTest {
         val entryId = repo.insertEntry(kotlinx.datetime.LocalDate(2026, 12, 1), "в подушку", pillowArticle, -10000L, null, "test", "", 1.0)
         assertEquals(15000L, repo.pillowBalanceK())
         repo.deleteEntry(entryId)
-        assertEquals(5000L, repo.pillowBalanceK())
+        assertEquals(5000L, repo.pillowBalanceK(), "entryId=$entryId remainingEntries=${repo.entries().map { it.entry.id.toString() + ':' + it.entry.name }} pillowOps=${repo.pillowOps().size}")
         driver.close()
     }
 
