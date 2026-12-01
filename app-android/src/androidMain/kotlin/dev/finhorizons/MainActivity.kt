@@ -2,6 +2,8 @@ package dev.finhorizons
 
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
+import android.view.Choreographer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import dev.finhorizons.core.db.AndroidDatabaseFactory
@@ -9,8 +11,21 @@ import dev.finhorizons.ui.FinHorizonsApp
 import dev.finhorizons.ui.PlatformActions
 
 class MainActivity : ComponentActivity() {
+    private val frameCallback = object : Choreographer.FrameCallback {
+        private var last = 0L
+        override fun doFrame(frameTimeNanos: Long) {
+            if (last != 0L) {
+                val ms = (frameTimeNanos - last) / 1_000_000
+                if (ms > 50) Log.w("FinHorizonsPerf", "long frame: ${ms}ms")
+            }
+            last = frameTimeNanos
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Choreographer.getInstance().postFrameCallback(frameCallback)
         applyHighRefreshRate()
         val backupDir = getExternalFilesDir("backups")?.absolutePath
             ?: filesDir.resolve("backups").absolutePath
@@ -23,6 +38,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         applyHighRefreshRate()
+    }
+
+    override fun onDestroy() {
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        super.onDestroy()
     }
 
     private fun applyHighRefreshRate() {
