@@ -14,6 +14,6 @@ fun main() = application {
     val backupDir = File(home, "backups").absolutePath
     val platform = PlatformActions(dbPath, backupDir)
     Window(onCloseRequest = ::exitApplication, title = Strings.t("app_name")) {
-        FinHorizonsApp(platform.initialRepo(), platform)
+        FinHorizonsApp({ platform.initialRepoAsync() }, platform)
     }
 }

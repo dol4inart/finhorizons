@@ -16,7 +16,7 @@ class MainActivity : ComponentActivity() {
             ?: filesDir.resolve("backups").absolutePath
         val platform = PlatformActions(this, AndroidDatabaseFactory.DEFAULT_NAME, backupDir)
         setContent {
-            FinHorizonsApp(platform.initialRepo(), platform)
+            FinHorizonsApp({ platform.initialRepoAsync() }, platform)
         }
     }
 

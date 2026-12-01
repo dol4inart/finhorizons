@@ -42,18 +42,26 @@ import dev.finhorizons.ui.summary.SummaryScreen
 import dev.finhorizons.ui.theme.FinHorizonsTheme
 import dev.finhorizons.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
-fun FinHorizonsApp(repo: CoreRepository, platform: PlatformActions) {
-    val vm = remember { AppViewModel(repo, platform) }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    FinHorizonsTheme(vm.settings.theme, vm.settings.dynamicColor) {
-        LaunchedEffect(Unit) { vm.loadInitial(minSplashMillis = 5000L) }
-        if (!vm.loaded) {
+fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: PlatformActions) {
+    var vm by remember { mutableStateOf<AppViewModel?>(null) }
+    LaunchedEffect(Unit) {
+        val v = withContext(Dispatchers.Default) { AppViewModel(repoFactory(), platform) }
+        v.loadInitial(minSplashMillis = 5000L)
+        vm = v
+    }
+    val currentVm = vm
+    FinHorizonsTheme(currentVm?.settings?.theme ?: "auto", currentVm?.settings?.dynamicColor ?: true) {
+        if (currentVm == null) {
             SplashScreen(Modifier.fillMaxSize())
             return@FinHorizonsTheme
         }
+        val vm = currentVm
+        val snackbarHostState = remember { SnackbarHostState() }
+        val scope = rememberCoroutineScope()
         var tab by remember { mutableStateOf(0) }
         var settingsPage by remember { mutableStateOf<String?>(null) }
         val title = when (settingsPage) {

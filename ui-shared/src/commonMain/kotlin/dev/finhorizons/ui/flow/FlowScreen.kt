@@ -368,10 +368,12 @@ private fun EntryRow(
                 }
             }
         }
-        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(Strings.t("enter_fact")) }, onClick = { menu = false; onFactClick() })
-            DropdownMenuItem(text = { Text(Strings.t("edit_entry")) }, onClick = { menu = false; onClick() })
-            DropdownMenuItem(text = { Text(Strings.t("delete_entry")) }, onClick = { menu = false; onDelete() })
+        if (menu) {
+            androidx.compose.material3.DropdownMenu(expanded = true, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(Strings.t("enter_fact")) }, onClick = { menu = false; onFactClick() })
+                DropdownMenuItem(text = { Text(Strings.t("edit_entry")) }, onClick = { menu = false; onClick() })
+                DropdownMenuItem(text = { Text(Strings.t("delete_entry")) }, onClick = { menu = false; onDelete() })
+            }
         }
     }
 }

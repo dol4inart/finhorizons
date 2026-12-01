@@ -15,7 +15,9 @@ import dev.finhorizons.core.repo.CoreRepository
 import java.io.File
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
 actual class PlatformActions(
     private val activity: ComponentActivity,
@@ -45,6 +47,8 @@ actual class PlatformActions(
         driver = drv
         return CoreRepository(db)
     }
+
+    override suspend fun initialRepoAsync(): CoreRepository = withContext(Dispatchers.IO) { initialRepo() }
 
     actual fun shareBytes(bytes: ByteArray, fileName: String, mimeType: String) {
         val file = File(activity.cacheDir, fileName)
