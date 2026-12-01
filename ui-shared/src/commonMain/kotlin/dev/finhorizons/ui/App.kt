@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Summarize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -33,6 +35,7 @@ import dev.finhorizons.core.repo.CoreRepository
 import dev.finhorizons.ui.flow.FlowScreen
 import dev.finhorizons.ui.pillow.PillowScreen
 import dev.finhorizons.ui.settings.SettingsScreen
+import dev.finhorizons.ui.settings.SettingsSubPage
 import dev.finhorizons.ui.splash.SplashScreen
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.summary.SummaryScreen
@@ -52,11 +55,20 @@ fun FinHorizonsApp(repo: CoreRepository, platform: PlatformActions) {
             return@FinHorizonsTheme
         }
         var tab by remember { mutableStateOf(0) }
-        val title = when (tab) {
-            0 -> Strings.t("flow")
-            1 -> Strings.t("summary")
-            2 -> Strings.t("pillow")
-            else -> Strings.t("settings")
+        var settingsPage by remember { mutableStateOf<String?>(null) }
+        val title = when (settingsPage) {
+            "appearance" -> Strings.t("section_theme")
+            "flow" -> Strings.t("section_flow_appearance")
+            "language" -> Strings.t("language")
+            "articles" -> Strings.t("articles")
+            "recurring" -> Strings.t("recurring")
+            "checks" -> Strings.t("checks")
+            else -> when (tab) {
+                0 -> Strings.t("flow")
+                1 -> Strings.t("summary")
+                2 -> Strings.t("pillow")
+                else -> Strings.t("settings")
+            }
         }
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
@@ -69,6 +81,11 @@ fun FinHorizonsApp(repo: CoreRepository, platform: PlatformActions) {
                         .padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (settingsPage != null) {
+                        IconButton(onClick = { settingsPage = null }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Strings.t("back"), tint = MaterialTheme.colorScheme.onBackground)
+                        }
+                    }
                     Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
                 }
             },
@@ -76,25 +93,25 @@ fun FinHorizonsApp(repo: CoreRepository, platform: PlatformActions) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     NavigationBarItem(
                         selected = tab == 0,
-                        onClick = { tab = 0 },
+                        onClick = { tab = 0; settingsPage = null },
                         icon = { Icon(Icons.Default.List, contentDescription = null) },
                         label = { Text(Strings.t("flow")) },
                     )
                     NavigationBarItem(
                         selected = tab == 1,
-                        onClick = { tab = 1 },
+                        onClick = { tab = 1; settingsPage = null },
                         icon = { Icon(Icons.Default.Summarize, contentDescription = null) },
                         label = { Text(Strings.t("summary")) },
                     )
                     NavigationBarItem(
                         selected = tab == 2,
-                        onClick = { tab = 2 },
+                        onClick = { tab = 2; settingsPage = null },
                         icon = { Icon(Icons.Default.Savings, contentDescription = null) },
                         label = { Text(Strings.t("pillow")) },
                     )
                     NavigationBarItem(
                         selected = tab == 3,
-                        onClick = { tab = 3 },
+                        onClick = { tab = 3; settingsPage = null },
                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                         label = { Text(Strings.t("settings")) },
                     )
@@ -106,7 +123,12 @@ fun FinHorizonsApp(repo: CoreRepository, platform: PlatformActions) {
                 0 -> FlowScreen(vm, snackbarHostState, scope, Modifier.padding(padding))
                 1 -> SummaryScreen(vm, Modifier.padding(padding))
                 2 -> PillowScreen(vm, Modifier.padding(padding))
-                else -> SettingsScreen(vm, snackbarHostState, scope, Modifier.padding(padding))
+                3 -> if (settingsPage == null) {
+                    SettingsScreen(vm, snackbarHostState, scope, onNavigate = { settingsPage = it }, Modifier.padding(padding))
+                } else {
+                    SettingsSubPage(vm, settingsPage!!, snackbarHostState, scope, Modifier.padding(padding))
+                }
+                else -> {}
             }
         }
     }
