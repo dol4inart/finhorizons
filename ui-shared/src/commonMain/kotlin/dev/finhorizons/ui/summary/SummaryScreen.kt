@@ -43,7 +43,7 @@ fun SummaryScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             FhCard(contentPadding = PaddingValues(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(vm.monthLabel(m.month), style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
-                    val (fInc, fExp) = vm.monthFactSums(m.month)
+                    val (fInc, fExp) = vm.monthFactSums[m.month] ?: (0L to 0L)
                     Text("${Strings.t("month_income")}: ${Strings.t("plan")} ${vm.money(m.incomePlanK)} / ${Strings.t("fact")} ${vm.money(fInc)}", style = MaterialTheme.typography.bodyMedium, color = cs.onSurface)
                     Text("${Strings.t("month_expense")}: ${Strings.t("plan")} ${vm.money(m.expensePlanK)} / ${Strings.t("fact")} ${vm.money(fExp)}", style = MaterialTheme.typography.bodyMedium, color = cs.onSurface)
                     Text("${Strings.t("month_end")}: ${vm.money(m.endPlanK)} / ${vm.money(m.endEffK)}", style = MaterialTheme.typography.bodyMedium, color = if (m.endEffK < 0) cs.error else cs.onSurface)

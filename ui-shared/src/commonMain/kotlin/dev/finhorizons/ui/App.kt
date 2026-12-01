@@ -49,7 +49,7 @@ fun FinHorizonsApp(repo: CoreRepository, platform: PlatformActions) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     FinHorizonsTheme(vm.settings.theme, vm.settings.dynamicColor) {
-        LaunchedEffect(Unit) { vm.loadInitial() }
+        LaunchedEffect(Unit) { vm.loadInitial(minSplashMillis = 5000L) }
         if (!vm.loaded) {
             SplashScreen(Modifier.fillMaxSize())
             return@FinHorizonsTheme

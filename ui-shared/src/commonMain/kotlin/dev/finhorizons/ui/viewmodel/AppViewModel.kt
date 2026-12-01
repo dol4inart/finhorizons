@@ -29,7 +29,9 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.time.TimeSource
 import kotlinx.datetime.todayIn
 
 class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
@@ -41,6 +43,12 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     var pillowBalance by mutableStateOf(repo.pillowBalanceK())
         private set
     var pillowStartK by mutableStateOf(repo.pillowStartK())
+        private set
+    var months by mutableStateOf<List<dev.finhorizons.core.finance.MonthSummary>>(emptyList())
+        private set
+    var balanceByEntryId by mutableStateOf<Map<Long, Pair<Long, Long>>>(emptyMap())
+        private set
+    var monthFactSums by mutableStateOf<Map<String, Pair<Long, Long>>>(emptyMap())
         private set
     val entries = mutableStateListOf<EntryView>()
     val checks = mutableStateListOf<CheckPoint>()
@@ -57,8 +65,11 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         pillowStartK = repo.pillowStartK()
     }
 
-    suspend fun loadInitial() {
+    suspend fun loadInitial(minSplashMillis: Long = 0L) {
+        val mark = TimeSource.Monotonic.markNow()
         withContext(Dispatchers.Default) { reload() }
+        val remaining = minSplashMillis - mark.elapsedNow().inWholeMilliseconds
+        if (remaining > 0) delay(remaining)
         loaded = true
     }
 
@@ -76,6 +87,14 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         pillowOps.addAll(repo.pillowOps())
         recurring.clear()
         recurring.addAll(repo.recurringRules())
+        val tl = FinanceEngine.timeline(startK, entryList)
+        balanceByEntryId = tl.associate { it.entry.id to (it.balancePlanK to it.balanceEffK) }
+        months = FinanceEngine.monthSummaries(startK, entryList)
+        monthFactSums = entries.groupBy { RuFormats.monthKey(it.entry.date) }.mapValues { (_, list) ->
+            val inc = list.sumOf { it.entry.factK?.takeIf { f -> f > 0 } ?: 0L }
+            val exp = list.sumOf { it.entry.factK?.takeIf { f -> f < 0 }?.let { -it } ?: 0L }
+            inc to exp
+        }
     }
 
     fun replaceRepo(newRepo: CoreRepository) {
@@ -85,10 +104,6 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     val startK: Long get() = settings.startBalanceK
     val entryList: List<Entry> get() = entries.map { it.entry }
-    val timeline get() = FinanceEngine.timeline(startK, entryList)
-    val months get() = FinanceEngine.monthSummaries(startK, entryList)
-    val balanceByEntryId: Map<Long, Pair<Long, Long>>
-        get() = timeline.associate { it.entry.id to (it.balancePlanK to it.balanceEffK) }
 
     @OptIn(ExperimentalTime::class)
     fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
@@ -260,12 +275,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     fun money(k: Long): String = Money.formatRu(k) + " ₽"
 
-    fun monthFactSums(monthKey: String): Pair<Long, Long> {
-        val list = entries.filter { RuFormats.monthKey(it.entry.date) == monthKey }
-        val inc = list.sumOf { it.entry.factK?.takeIf { f -> f > 0 } ?: 0L }
-        val exp = list.sumOf { it.entry.factK?.takeIf { f -> f < 0 }?.let { -it } ?: 0L }
-        return inc to exp
-    }
+
 
     fun monthLabel(monthKey: String): String {
         val parts = monthKey.split("-")

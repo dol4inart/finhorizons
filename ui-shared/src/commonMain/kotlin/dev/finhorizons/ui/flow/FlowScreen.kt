@@ -262,7 +262,7 @@ private fun DaysView(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     FhSectionHeader(vm.monthLabel(monthKey))
                     if (summary != null) {
-                        val (fInc, fExp) = vm.monthFactSums(monthKey)
+                        val (fInc, fExp) = vm.monthFactSums[monthKey] ?: (0L to 0L)
                         Text(
                             "${Strings.t("month_income")}: ${vm.money(summary.incomePlanK)} / ${vm.money(fInc)} · ${Strings.t("month_expense")}: ${vm.money(summary.expensePlanK)} / ${vm.money(fExp)} · ${Strings.t("month_end")}: ${vm.money(summary.endEffK)}",
                             style = MaterialTheme.typography.bodySmall,
