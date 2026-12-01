@@ -71,6 +71,7 @@ fun SettingsSubPage(
     var showRule by remember { mutableStateOf(false) }
     var editRule by remember { mutableStateOf<RecurringRule?>(null) }
     var showLogs by remember { mutableStateOf(false) }
+    var versionTaps by remember { mutableStateOf(0) }
 
     LazyColumn(
         modifier.fillMaxSize(),
@@ -226,7 +227,6 @@ fun SettingsSubPage(
                 }
             }
             "about" -> {
-                var versionTaps by remember { mutableStateOf(0) }
                 item { FhSectionHeader(Strings.t("about")) }
                 item {
                     FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
