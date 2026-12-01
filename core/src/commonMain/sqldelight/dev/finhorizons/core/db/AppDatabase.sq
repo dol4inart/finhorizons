@@ -95,8 +95,10 @@ ORDER BY e.date, e.sort_order, e.id;
 
 insertEntry:
 INSERT INTO entries(date, name, article_id, amount, note, grp, sort_order, fact)
-VALUES(:date, :name, :article_id, :amount, :note, :grp, :sort_order, :fact)
-RETURNING id;
+VALUES(:date, :name, :article_id, :amount, :note, :grp, :sort_order, :fact);
+
+selectMaxEntryId:
+SELECT MAX(id) FROM entries;
 
 updateEntry:
 UPDATE entries
