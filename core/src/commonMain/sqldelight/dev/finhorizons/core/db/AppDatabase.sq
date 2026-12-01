@@ -166,7 +166,7 @@ SET article_id = :article_id, name = :name, amount = :amount, period = :period, 
 WHERE id = :id;
 
 pillowOpsSum:
-SELECT COALESCE(SUM(amount), 0) AS sum_amount FROM pillow_ops;
+SELECT SUM(amount) AS sum_amount FROM pillow_ops;
 
 selectMaxPillowOpId:
 SELECT MAX(id) AS max_id FROM pillow_ops;
