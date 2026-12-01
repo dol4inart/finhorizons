@@ -169,7 +169,7 @@ SET article_id = :article_id, name = :name, amount = :amount, period = :period, 
 WHERE id = :id;
 
 pillowEntriesSum:
-SELECT COALESCE(SUM(e.amount), 0) FROM entries e JOIN articles a ON a.id = e.article_id WHERE a.name = 'Подушка';
+SELECT COALESCE(SUM(e.fact), 0) FROM entries e JOIN articles a ON a.id = e.article_id WHERE a.name = 'Подушка';
 
 getSync:
 SELECT value FROM sync_meta WHERE key = :key;

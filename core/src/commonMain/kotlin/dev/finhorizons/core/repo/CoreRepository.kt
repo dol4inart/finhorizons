@@ -19,13 +19,6 @@ class CoreRepository(private val db: AppDatabase) {
 
     val queries get() = db.appDatabaseQueries
 
-    private fun articleNameById(id: Long): String? = queries.selectArticleById(id).executeAsOneOrNull()?.name
-
-    private fun syncPillowOp(entryId: Long, date: LocalDate, amountK: Long, note: String, isPillow: Boolean) {
-        queries.deletePillowOpByEntry(entryId)
-        if (isPillow) insertPillowOp(date, -amountK, note, entryId)
-    }
-
     fun transaction(block: TransactionWithoutReturn.() -> Unit) {
         db.transaction { block() }
     }
@@ -103,9 +96,7 @@ class CoreRepository(private val db: AppDatabase) {
             sort_order = sortOrder,
             fact = factK?.let { Money.toRoubles(it) },
         )
-        val id = queries.selectMaxEntryId().executeAsOne().max_id ?: 0L
-        syncPillowOp(id, date, amountK, note, articleNameById(articleId) == PILLOW_ARTICLE)
-        return id
+        return queries.selectMaxEntryId().executeAsOne().max_id ?: 0L
     }
 
     fun updateEntry(entry: Entry, articleId: Long = entry.articleId) {
@@ -120,7 +111,6 @@ class CoreRepository(private val db: AppDatabase) {
             fact = entry.factK?.let { Money.toRoubles(it) },
             id = entry.id,
         )
-        syncPillowOp(entry.id, entry.date, entry.amountK, entry.note, articleNameById(articleId) == PILLOW_ARTICLE)
     }
 
     fun setFact(id: Long, factK: Long?) {

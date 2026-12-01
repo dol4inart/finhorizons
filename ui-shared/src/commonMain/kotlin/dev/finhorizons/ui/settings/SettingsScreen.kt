@@ -501,8 +501,8 @@ private fun PillowStartDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                 Text("${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalanceK())}")
                 OutlinedTextField(start, { start = it }, label = { Text("${Strings.t("pillow_start")}, ₽") }, singleLine = true)
                 Text(Strings.t("pillow_hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                vm.pillowOps.sortedByDescending { it.date }.take(10).forEach { op ->
-                    Text("${RuFormats.formatDate(op.date)} ${vm.money(op.amountK)} ${op.note}", style = MaterialTheme.typography.bodySmall)
+                vm.pillowEntries.sortedByDescending { it.entry.date }.take(10).forEach { e ->
+                    Text("${RuFormats.formatDate(e.entry.date)} ${vm.money(e.entry.factK ?: e.entry.amountK)} ${e.entry.note}", style = MaterialTheme.typography.bodySmall)
                 }
             }
         },

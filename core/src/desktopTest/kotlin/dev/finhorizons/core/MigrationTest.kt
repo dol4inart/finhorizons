@@ -55,9 +55,13 @@ class MigrationTest {
         assertEquals(5000L, repo.pillowBalanceK())
         val pillowArticle = repo.ensureArticle("Подушка", -10000L)
         val entryId = repo.insertEntry(kotlinx.datetime.LocalDate(2026, 12, 1), "в подушку", pillowArticle, -10000L, null, "test", "", 1.0)
-        assertEquals(15000L, repo.pillowBalanceK())
+        assertEquals(5000L, repo.pillowBalanceK(), "plan-only entry must not move the pillow")
+        repo.setFact(entryId, -8000L)
+        assertEquals(13000L, repo.pillowBalanceK(), "fact moves the pillow")
+        repo.setFact(entryId, 0L)
+        assertEquals(5000L, repo.pillowBalanceK(), "zero fact = event happened with zero amount")
         repo.deleteEntry(entryId)
-        assertEquals(5000L, repo.pillowBalanceK(), "entryId=$entryId remainingEntries=${repo.entries().map { it.entry.id.toString() + ':' + it.entry.name }} pillowOps=${repo.pillowOps().size}")
+        assertEquals(5000L, repo.pillowBalanceK(), "entryId=$entryId remainingEntries=${repo.entries().map { it.entry.id.toString() + ':' + it.entry.name }}")
         driver.close()
     }
 
