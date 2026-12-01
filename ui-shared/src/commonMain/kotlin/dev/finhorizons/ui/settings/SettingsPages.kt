@@ -156,6 +156,11 @@ fun SettingsSubPage(
                     }
                 }
             }
+            "import_master" -> {
+                item {
+                    ImportMasterScreen(vm, snackbarHostState, scope, Modifier.fillMaxSize())
+                }
+            }
             "articles" -> {
                 item { FhSectionHeader(Strings.t("articles")) }
                 item {

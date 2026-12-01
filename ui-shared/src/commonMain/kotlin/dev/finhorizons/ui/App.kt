@@ -71,6 +71,7 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
         }
         val title = when (settingsPage) {
             "appearance" -> Strings.t("section_theme")
+            "import_master" -> Strings.t("import_master")
             "flow" -> Strings.t("section_flow_appearance")
             "language" -> Strings.t("language")
             "articles" -> Strings.t("articles")

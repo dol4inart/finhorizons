@@ -7,8 +7,10 @@ import dev.finhorizons.core.io.ExportService
 import dev.finhorizons.core.io.ImportService
 import dev.finhorizons.core.io.XlsxIO
 import dev.finhorizons.core.repo.CoreRepository
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.nio.file.Files
+import java.util.zip.ZipInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -98,6 +100,62 @@ class RoundTripTest {
         assertEquals(21555.99, summary.rows[1][1].number)
         assertEquals(30264.93, summary.rows[1][2].number)
         assertEquals(8129.68, summary.rows[1][3].number)
+        f.close()
+    }
+
+    @Test
+    fun xlsxStylesMatchUi() {
+        val f = openLegacyCopy()
+        val repo = f.repo
+        val bytes = ExportService.buildXlsx(repo.settings(), repo.entries())
+        val styles = ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            var out = ""
+            var e = zip.nextEntry
+            while (e != null) {
+                if (e.name == "xl/styles.xml") out = String(zip.readBytes(), Charsets.UTF_8)
+                e = zip.nextEntry
+            }
+            out
+        }
+        assertTrue(styles.contains("formatCode=\"#,##0.00"), "money number format expected")
+        assertTrue(styles.contains("FF9C0006"), "red negative font expected")
+        assertTrue(styles.contains("FF303030"), "dark header fill expected")
+        assertTrue(styles.contains("FFFFA07A"), "fact highlight fill expected")
+        assertTrue(styles.contains("FFFFF6C9"), "group yellow fill expected")
+        assertTrue(styles.contains("FFE2EFDA"), "group green fill expected")
+        f.close()
+    }
+
+    @Test
+    fun applyImportHandlesConflictsAndCreatesArticles() {
+        val f = openLegacyCopy()
+        val repo = f.repo
+        val entries = repo.entries()
+        val first = entries.first()
+        val incoming = listOf(
+            dev.finhorizons.core.io.IncomingEntry(
+                first.entry.date, "обновлено", first.articleName, -777L, -777L, "", "основной",
+            ),
+            dev.finhorizons.core.io.IncomingEntry(
+                first.entry.date, "новая строка", "Совершенно новая статья", 15000L, null, "", "",
+            ),
+        )
+        val plan = dev.finhorizons.core.io.ImportPlanner.plan(entries, incoming)
+        assertEquals(2, plan.size)
+        assertEquals(dev.finhorizons.core.io.ImportAction.ASK, plan[0].defaultAction)
+        assertEquals(dev.finhorizons.core.io.ImportAction.ADD, plan[1].defaultAction)
+
+        val before = repo.entries().size
+        val result = ImportApply.apply(repo, plan.zip(listOf(dev.finhorizons.core.io.ImportAction.REPLACE, dev.finhorizons.core.io.ImportAction.ADD)), false)
+        assertEquals(1L to 1L, result.first.toLong() to result.second.toLong())
+        val after = repo.entries()
+        assertEquals(before + 1, after.size)
+        val replaced = after.first { it.entry.name == "обновлено" }
+        assertEquals(-777L, replaced.entry.amountK)
+        val added = after.first { it.entry.name == "новая строка" }
+        assertEquals("Совершенно новая статья", added.articleName)
+        assertEquals(dev.finhorizons.core.model.ArticleKind.INCOME, added.articleKind)
+        assertEquals(-777L, repo.entries().first { it.entry.name == "обновлено" }.entry.factK)
         f.close()
     }
 

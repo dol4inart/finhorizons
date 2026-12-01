@@ -105,6 +105,13 @@ fun SettingsScreen(
                 )
                 FhDivider()
                 FhSettingsRow(
+                    headline = Strings.t("import_master"),
+                    icon = Icons.Default.TableView,
+                    onClick = { onNavigate("import_master") },
+                    trailing = { FhChevron() },
+                )
+                FhDivider()
+                FhSettingsRow(
                     headline = Strings.t("import_db"),
                     icon = Icons.Default.FileDownload,
                     onClick = {

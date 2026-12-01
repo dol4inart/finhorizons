@@ -9,6 +9,9 @@ import dev.finhorizons.core.db.PlatformFiles
 import dev.finhorizons.core.finance.FinanceEngine
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.io.ExportService
+import dev.finhorizons.core.io.ImportAction
+import dev.finhorizons.core.io.ImportApply
+import dev.finhorizons.core.io.ImportItem
 import dev.finhorizons.core.model.Article
 import dev.finhorizons.core.model.ArticleKind
 import dev.finhorizons.core.model.CheckPoint
@@ -277,6 +280,12 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         PlatformFiles.writeBytesAtomic(path, bytes)
         replaceRepo(platform.reopenDatabase())
         return true
+    }
+
+    fun applyImport(items: List<Pair<ImportItem, ImportAction>>, replaceAll: Boolean): Triple<Int, Int, Int> {
+        val result = ImportApply.apply(repo, items, replaceAll)
+        reload()
+        return result
     }
 
     fun money(k: Long): String = Money.formatRu(k) + " ₽"

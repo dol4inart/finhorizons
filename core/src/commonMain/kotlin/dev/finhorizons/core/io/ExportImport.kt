@@ -5,6 +5,7 @@ import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.model.EntryView
 import dev.finhorizons.core.model.Money
 import dev.finhorizons.core.model.Settings
+import dev.finhorizons.core.repo.CoreRepository
 import kotlinx.datetime.LocalDate
 
 object ExportService {
@@ -42,22 +43,22 @@ object ExportService {
         )
         for (item in timeline) {
             val view = byId[item.entry.id] ?: continue
-            val planStyle = CellStyle.MONEY
-            val factCell = if (item.entry.factK != null) {
-                XlsxCell.number(Money.toRoubles(item.entry.factK), CellStyle.MONEY)
-            } else XlsxCell.empty()
-            val groupStyle = CellStyle.DEFAULT
+            val factCell = when {
+                item.entry.factK == null -> XlsxCell.empty()
+                item.entry.factK < 0 -> XlsxCell.number(Money.toRoubles(item.entry.factK), CellStyle.NEGATIVE)
+                else -> XlsxCell.number(Money.toRoubles(item.entry.factK), CellStyle.FACT)
+            }
             calendar.add(
                 listOf(
                     XlsxCell.text(RuFormats.formatDate(item.entry.date)),
                     XlsxCell.text(RuFormats.dayName(item.entry.date)),
                     XlsxCell.text(item.entry.name),
                     XlsxCell.text(view.articleName),
-                    XlsxCell.number(Money.toRoubles(item.entry.amountK), planStyle),
+                    XlsxCell.number(Money.toRoubles(item.entry.amountK), if (item.entry.amountK < 0) CellStyle.NEGATIVE else CellStyle.MONEY),
                     factCell,
-                    XlsxCell.number(Money.toRoubles(item.balancePlanK), CellStyle.MONEY),
-                    XlsxCell.number(Money.toRoubles(item.balanceEffK), CellStyle.MONEY),
-                    XlsxCell.text(item.entry.group, groupStyle),
+                    XlsxCell.number(Money.toRoubles(item.balancePlanK), if (item.balancePlanK < 0) CellStyle.NEGATIVE else CellStyle.MONEY),
+                    XlsxCell.number(Money.toRoubles(item.balanceEffK), if (item.balanceEffK < 0) CellStyle.NEGATIVE else CellStyle.MONEY),
+                    XlsxCell.text(item.entry.group, groupStyle(item.entry.group)),
                     XlsxCell.text(item.entry.note),
                 ),
             )
@@ -73,12 +74,19 @@ object ExportService {
                     XlsxCell.text(monthLabel(m.month)),
                     XlsxCell.number(Money.toRoubles(m.incomeEffK), CellStyle.MONEY),
                     XlsxCell.number(Money.toRoubles(m.expenseEffK), CellStyle.MONEY),
-                    XlsxCell.number(Money.toRoubles(running), CellStyle.MONEY),
+                    XlsxCell.number(Money.toRoubles(running), if (running < 0) CellStyle.NEGATIVE else CellStyle.MONEY),
                 ),
             )
         }
 
         return XlsxIO.write(listOf(XlsxSheet(SHEET_CALENDAR, calendar), XlsxSheet(SHEET_SUMMARY, summary)))
+    }
+
+    private fun groupStyle(group: String): CellStyle = when (group.trim().lowercase()) {
+        "основной" -> CellStyle.GROUP_GREEN
+        "временный" -> CellStyle.GROUP_YELLOW
+        "", "-" -> CellStyle.DEFAULT
+        else -> CellStyle.GROUP_SALMON
     }
 
     private fun monthLabel(monthKey: String): String {
@@ -105,6 +113,52 @@ data class ImportItem(
     val conflictEntryId: Long?,
     val defaultAction: ImportAction,
 )
+
+object ImportApply {
+    fun apply(repo: CoreRepository, items: List<Pair<ImportItem, ImportAction>>, replaceAll: Boolean): Triple<Int, Int, Int> {
+        var added = 0
+        var replaced = 0
+        var skipped = 0
+        val existingById = repo.entries().associateBy { it.entry.id }
+        repo.transaction {
+            if (replaceAll) existingById.values.forEach { repo.deleteEntry(it.entry.id) }
+            for ((item, action) in items) {
+                val inc = item.incoming
+                when (action) {
+                    ImportAction.SKIP -> skipped++
+                    ImportAction.ADD -> {
+                        val aid = repo.ensureArticle(inc.articleName, inc.planK)
+                        repo.insertEntry(inc.date, inc.name, aid, inc.planK, inc.factK, inc.note, inc.group, repo.nextSortOrder(inc.date))
+                        added++
+                    }
+                    ImportAction.REPLACE -> {
+                        val ex = item.conflictEntryId?.let { existingById[it] }
+                        val aid = repo.ensureArticle(inc.articleName, inc.planK)
+                        if (ex != null) {
+                            repo.updateEntry(
+                                ex.entry.copy(
+                                    date = inc.date,
+                                    name = inc.name,
+                                    articleId = aid,
+                                    amountK = inc.planK,
+                                    factK = inc.factK,
+                                    note = inc.note,
+                                    group = inc.group,
+                                ),
+                            )
+                            replaced++
+                        } else {
+                            repo.insertEntry(inc.date, inc.name, aid, inc.planK, inc.factK, inc.note, inc.group, repo.nextSortOrder(inc.date))
+                            added++
+                        }
+                    }
+                    ImportAction.ASK -> {}
+                }
+            }
+        }
+        return Triple(added, replaced, skipped)
+    }
+}
 
 object ImportPlanner {
     fun conflictKey(date: LocalDate, articleName: String): String =
