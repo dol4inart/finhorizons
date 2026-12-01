@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -64,6 +65,10 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
         val scope = rememberCoroutineScope()
         var tab by remember { mutableStateOf(0) }
         var settingsPage by remember { mutableStateOf<String?>(null) }
+        SideEffect {
+            UiBackState.subPageOpen = settingsPage != null
+            UiBackState.closeSubPage = { settingsPage = null }
+        }
         val title = when (settingsPage) {
             "appearance" -> Strings.t("section_theme")
             "flow" -> Strings.t("section_flow_appearance")
@@ -71,6 +76,7 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
             "articles" -> Strings.t("articles")
             "recurring" -> Strings.t("recurring")
             "checks" -> Strings.t("checks")
+            "about" -> Strings.t("about")
             else -> when (tab) {
                 0 -> Strings.t("flow")
                 1 -> Strings.t("summary")

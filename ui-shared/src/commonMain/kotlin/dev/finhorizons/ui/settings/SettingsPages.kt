@@ -14,7 +14,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +44,7 @@ import dev.finhorizons.core.model.CheckPoint
 import dev.finhorizons.core.model.Money
 import dev.finhorizons.core.model.RecurringPeriod
 import dev.finhorizons.core.model.RecurringRule
+import dev.finhorizons.ui.components.FhAlertDialog
 import dev.finhorizons.ui.components.FhCard
 import dev.finhorizons.ui.components.FhChevron
 import dev.finhorizons.ui.components.FhDivider
@@ -69,6 +70,7 @@ fun SettingsSubPage(
     var editCheck by remember { mutableStateOf<CheckPoint?>(null) }
     var showRule by remember { mutableStateOf(false) }
     var editRule by remember { mutableStateOf<RecurringRule?>(null) }
+    var showLogs by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier.fillMaxSize(),
@@ -223,6 +225,45 @@ fun SettingsSubPage(
                     }
                 }
             }
+            "about" -> {
+                var versionTaps by remember { mutableStateOf(0) }
+                item { FhSectionHeader(Strings.t("about")) }
+                item {
+                    FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        FhSettingsRow(
+                            headline = Strings.t("version"),
+                            supporting = dev.finhorizons.ui.AppInfo.VERSION,
+                            onClick = {
+                                versionTaps++
+                                if (versionTaps >= 5) {
+                                    versionTaps = 0
+                                    showLogs = true
+                                }
+                            },
+                        )
+                        FhDivider()
+                        FhSettingsRow(
+                            headline = Strings.t("save_logs"),
+                            icon = Icons.Default.Save,
+                            onClick = { showLogs = true },
+                            trailing = { FhChevron() },
+                        )
+                    }
+                }
+                item { FhSectionHeader(Strings.t("changelog")) }
+                item {
+                    FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        dev.finhorizons.ui.AppInfo.CHANGELOG.forEach { entry ->
+                            Text(
+                                entry,
+                                Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
             "checks" -> {
                 item { FhSectionHeader(Strings.t("checks")) }
                 item {
@@ -258,6 +299,32 @@ fun SettingsSubPage(
     editCheck?.let { c -> CheckDialog(vm, check = c, onDismiss = { editCheck = null }) }
     if (showRule) RuleDialog(vm, rule = null, onDismiss = { showRule = false })
     editRule?.let { r -> RuleDialog(vm, rule = r, onDismiss = { editRule = null }) }
+    if (showLogs) LogsDialog(vm, onDismiss = { showLogs = false })
+}
+
+@Composable
+private fun LogsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    FhAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.t("save_logs")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${Strings.t("logs_hint")} (${dev.finhorizons.ui.AppLog.size()})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    dev.finhorizons.ui.AppLog.dump().takeLast(2000),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                vm.platform.shareBytes(dev.finhorizons.ui.AppLog.dump().toByteArray(Charsets.UTF_8), "finhorizons-log.txt", "text/plain")
+                onDismiss()
+            }) { Text(Strings.t("save_logs")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
+    )
 }
 
 @Composable
@@ -266,7 +333,7 @@ private fun ArticleDialog(vm: AppViewModel, article: Article?, onDismiss: () -> 
     var kind by remember { mutableStateOf(article?.kind ?: ArticleKind.EXPENSE) }
     var temporal by remember { mutableStateOf(article?.temporal ?: false) }
     var critical by remember { mutableStateOf(article?.critical ?: false) }
-    AlertDialog(
+    FhAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (article == null) Strings.t("add_article") else Strings.t("edit_entry")) },
         text = {
@@ -306,7 +373,7 @@ private fun CheckDialog(vm: AppViewModel, check: CheckPoint?, onDismiss: () -> U
     var date by remember { mutableStateOf(RuFormats.formatDate(check?.date ?: vm.today())) }
     var title by remember { mutableStateOf(check?.title ?: "") }
     var note by remember { mutableStateOf(check?.note ?: "") }
-    AlertDialog(
+    FhAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (check == null) Strings.t("add_check") else Strings.t("edit_entry")) },
         text = {
@@ -342,7 +409,7 @@ private fun RuleDialog(vm: AppViewModel, rule: RecurringRule?, onDismiss: () -> 
     var everyN by remember { mutableStateOf(rule?.everyN?.toString() ?: "1") }
     var start by remember { mutableStateOf(RuFormats.formatDate(rule?.startDate ?: vm.today())) }
     var note by remember { mutableStateOf(rule?.note ?: "") }
-    AlertDialog(
+    FhAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (rule == null) Strings.t("add_rule") else Strings.t("edit_entry")) },
         text = {

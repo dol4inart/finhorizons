@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlaylistAddCheck
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -48,6 +47,7 @@ import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.model.ArticleKind
 import dev.finhorizons.core.model.EntryView
 import dev.finhorizons.core.model.Money
+import dev.finhorizons.ui.components.FhAlertDialog
 import dev.finhorizons.ui.components.FhCard
 import dev.finhorizons.ui.components.FhSectionHeader
 import dev.finhorizons.ui.strings.Strings
@@ -437,7 +437,7 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
     var factText by remember { mutableStateOf(existing?.entry?.factK?.let { Money.formatRu(it) } ?: "") }
     var note by remember { mutableStateOf(existing?.entry?.note ?: "") }
 
-    AlertDialog(
+    FhAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) Strings.t("add_entry") else Strings.t("edit_entry")) },
         text = {
@@ -518,7 +518,7 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
 @Composable
 fun FactDialog(vm: AppViewModel, view: EntryView, onDismiss: () -> Unit) {
     var factText by remember { mutableStateOf(view.entry.factK?.let { Money.formatRu(it) } ?: "") }
-    AlertDialog(
+    FhAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("${Strings.t("enter_fact")}: ${view.entry.name}") },
         text = {
@@ -544,7 +544,7 @@ fun WhatIfDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     var dateText by remember { mutableStateOf(RuFormats.formatDate(vm.today())) }
     var amountText by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<dev.finhorizons.core.finance.WhatIfResult?>(null) }
-    AlertDialog(
+    FhAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(Strings.t("what_if")) },
         text = {

@@ -17,9 +17,9 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TableView
 import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.model.Money
+import dev.finhorizons.ui.components.FhAlertDialog
 import dev.finhorizons.ui.components.FhCard
 import dev.finhorizons.ui.components.FhChevron
 import dev.finhorizons.ui.components.FhDivider
@@ -130,6 +131,8 @@ fun SettingsScreen(
         item { NavCard(Strings.t("recurring"), Icons.Default.Repeat) { onNavigate("recurring") } }
         item { FhSectionHeader(Strings.t("checks")) }
         item { NavCard(Strings.t("checks"), Icons.Default.Flag) { onNavigate("checks") } }
+        item { FhSectionHeader(Strings.t("about")) }
+        item { NavCard(Strings.t("about"), Icons.Default.Info) { onNavigate("about") } }
     }
 
     if (showStart) StartDialog(vm, onDismiss = { showStart = false })
@@ -147,7 +150,7 @@ private fun StartDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     var balance by remember { mutableStateOf(Money.formatRu(vm.startK)) }
     var date by remember { mutableStateOf(RuFormats.formatDate(vm.settings.periodStart)) }
     var note by remember { mutableStateOf(vm.settings.startNote) }
-    AlertDialog(
+    FhAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(Strings.t("start")) },
         text = {

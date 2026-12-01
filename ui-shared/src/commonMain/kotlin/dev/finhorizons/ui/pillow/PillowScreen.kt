@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Savings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.model.Money
 import dev.finhorizons.core.model.PillowOp
+import dev.finhorizons.ui.components.FhAlertDialog
 import dev.finhorizons.ui.components.FhCard
 import dev.finhorizons.ui.components.FhChevron
 import dev.finhorizons.ui.components.FhDivider
@@ -100,7 +100,7 @@ fun PillowScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
 @Composable
 private fun PillowStartDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     var start by remember { mutableStateOf(Money.formatRu(vm.pillowStartK)) }
-    AlertDialog(
+    FhAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(Strings.t("pillow")) },
         text = {
@@ -125,7 +125,7 @@ private fun PillowOpDialog(vm: AppViewModel, op: PillowOp?, onDismiss: () -> Uni
     var date by remember { mutableStateOf(RuFormats.formatDate(op?.date ?: vm.today())) }
     var amount by remember { mutableStateOf(op?.let { Money.formatRu(it.amountK) } ?: "") }
     var note by remember { mutableStateOf(op?.note ?: "") }
-    AlertDialog(
+    FhAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (op == null) Strings.t("add_pillow_op") else Strings.t("edit_entry")) },
         text = {
