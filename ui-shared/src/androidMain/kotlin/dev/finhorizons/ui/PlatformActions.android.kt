@@ -48,7 +48,7 @@ actual class PlatformActions(
         return CoreRepository(db)
     }
 
-    override suspend fun initialRepoAsync(): CoreRepository = withContext(Dispatchers.IO) { initialRepo() }
+    actual suspend fun initialRepoAsync(): CoreRepository = withContext(Dispatchers.IO) { initialRepo() }
 
     actual fun shareBytes(bytes: ByteArray, fileName: String, mimeType: String) {
         val file = File(activity.cacheDir, fileName)
