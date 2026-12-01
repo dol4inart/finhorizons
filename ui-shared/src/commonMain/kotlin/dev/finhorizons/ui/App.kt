@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Summarize
 import androidx.compose.material3.Icon
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.repo.CoreRepository
 import dev.finhorizons.ui.flow.FlowScreen
+import dev.finhorizons.ui.pillow.PillowScreen
 import dev.finhorizons.ui.settings.SettingsScreen
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.summary.SummaryScreen
@@ -45,6 +47,7 @@ fun FinHorizonsApp(repo: CoreRepository, platform: PlatformActions) {
         val title = when (tab) {
             0 -> Strings.t("flow")
             1 -> Strings.t("summary")
+            2 -> Strings.t("pillow")
             else -> Strings.t("settings")
         }
         Scaffold(
@@ -78,6 +81,12 @@ fun FinHorizonsApp(repo: CoreRepository, platform: PlatformActions) {
                     NavigationBarItem(
                         selected = tab == 2,
                         onClick = { tab = 2 },
+                        icon = { Icon(Icons.Default.Savings, contentDescription = null) },
+                        label = { Text(Strings.t("pillow")) },
+                    )
+                    NavigationBarItem(
+                        selected = tab == 3,
+                        onClick = { tab = 3 },
                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                         label = { Text(Strings.t("settings")) },
                     )
@@ -88,6 +97,7 @@ fun FinHorizonsApp(repo: CoreRepository, platform: PlatformActions) {
             when (tab) {
                 0 -> FlowScreen(vm, snackbarHostState, scope, Modifier.padding(padding))
                 1 -> SummaryScreen(vm, Modifier.padding(padding))
+                2 -> PillowScreen(vm, Modifier.padding(padding))
                 else -> SettingsScreen(vm, snackbarHostState, scope, Modifier.padding(padding))
             }
         }

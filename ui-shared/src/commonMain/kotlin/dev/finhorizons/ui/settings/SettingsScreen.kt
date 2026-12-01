@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TableView
 import androidx.compose.material.icons.filled.Visibility
@@ -78,7 +77,6 @@ fun SettingsScreen(
     var editCheck by remember { mutableStateOf<CheckPoint?>(null) }
     var showRule by remember { mutableStateOf(false) }
     var editRule by remember { mutableStateOf<RecurringRule?>(null) }
-    var showPillow by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier.fillMaxSize(),
@@ -260,24 +258,6 @@ fun SettingsScreen(
                 )
             }
         }
-        item { FhSectionHeader(Strings.t("pillow")) }
-        item {
-            FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
-                FhSettingsRow(
-                    headline = "${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalanceK())}",
-                    supporting = "${Strings.t("pillow_start")}: ${vm.money(vm.pillowStartK())}",
-                    icon = Icons.Default.Savings,
-                    onClick = { showPillow = true },
-                    trailing = { Chevron() },
-                )
-                Text(
-                    Strings.t("pillow_hint"),
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
         item { FhSectionHeader(Strings.t("recurring")) }
         item {
             FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
@@ -335,7 +315,6 @@ fun SettingsScreen(
     editCheck?.let { c -> CheckDialog(vm, check = c, onDismiss = { editCheck = null }) }
     if (showRule) RuleDialog(vm, rule = null, onDismiss = { showRule = false })
     editRule?.let { r -> RuleDialog(vm, rule = r, onDismiss = { editRule = null }) }
-    if (showPillow) PillowStartDialog(vm, onDismiss = { showPillow = false })
 }
 
 @Composable
@@ -490,28 +469,4 @@ private fun RuleDialog(vm: AppViewModel, rule: RecurringRule?, onDismiss: () -> 
     )
 }
 
-@Composable
-private fun PillowStartDialog(vm: AppViewModel, onDismiss: () -> Unit) {
-    var start by remember { mutableStateOf(Money.formatRu(vm.pillowStartK())) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(Strings.t("pillow")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalanceK())}")
-                OutlinedTextField(start, { start = it }, label = { Text("${Strings.t("pillow_start")}, ₽") }, singleLine = true)
-                Text(Strings.t("pillow_hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                vm.pillowEntries.sortedByDescending { it.entry.date }.take(10).forEach { e ->
-                    Text("${RuFormats.formatDate(e.entry.date)} ${vm.money(e.entry.factK ?: e.entry.amountK)} ${e.entry.note}", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                vm.setPillowStart(Money.parseRu(start) ?: vm.pillowStartK())
-                onDismiss()
-            }) { Text(Strings.t("save")) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
-    )
-}
+

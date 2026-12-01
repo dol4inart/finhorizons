@@ -1,6 +1,6 @@
 CREATE TABLE articles(
     id         INTEGER PRIMARY KEY,
-    name       TEXT NOT NULL UNIQUE,
+    name       TEXT NOT NULL,
     kind       TEXT NOT NULL,
     temporal   INTEGER NOT NULL DEFAULT 0,
     critical   INTEGER NOT NULL DEFAULT 0,
@@ -141,9 +141,6 @@ INSERT INTO pillow_ops(date, amount, note, entry_id) VALUES(:date, :amount, :not
 deletePillowOp:
 DELETE FROM pillow_ops WHERE id = :id;
 
-deletePillowOpByEntry:
-DELETE FROM pillow_ops WHERE entry_id = :entry_id;
-
 lastInsertId:
 SELECT last_insert_rowid();
 
@@ -168,8 +165,14 @@ UPDATE recurring_rules
 SET article_id = :article_id, name = :name, amount = :amount, period = :period, every_n = :every_n, start_date = :start_date, note = :note
 WHERE id = :id;
 
-pillowEntriesSum:
-SELECT COALESCE(SUM(e.fact), 0) FROM entries e JOIN articles a ON a.id = e.article_id WHERE a.name = 'Подушка';
+pillowOpsSum:
+SELECT COALESCE(SUM(amount), 0) AS sum_amount FROM pillow_ops;
+
+selectMaxPillowOpId:
+SELECT MAX(id) AS max_id FROM pillow_ops;
+
+updatePillowOp:
+UPDATE pillow_ops SET date = :date, amount = :amount, note = :note WHERE id = :id;
 
 getSync:
 SELECT value FROM sync_meta WHERE key = :key;

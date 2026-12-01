@@ -1,0 +1,13 @@
+CREATE TABLE articles_new(
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    temporal   INTEGER NOT NULL DEFAULT 0,
+    critical   INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    hidden     INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO articles_new(id, name, kind, temporal, critical, sort_order, hidden)
+SELECT id, name, kind, temporal, critical, sort_order, hidden FROM articles;
+DROP TABLE articles;
+ALTER TABLE articles_new RENAME TO articles;

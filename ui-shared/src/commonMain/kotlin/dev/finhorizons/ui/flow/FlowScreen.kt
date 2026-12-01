@@ -427,7 +427,7 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
     var dateText by remember { mutableStateOf(if (existing != null) RuFormats.formatDate(existing.entry.date) else RuFormats.formatDate(state.date)) }
     var name by remember { mutableStateOf(existing?.entry?.name ?: "") }
     var articleExpanded by remember { mutableStateOf(false) }
-    var selectedArticle by remember { mutableStateOf(existing?.articleName ?: vm.articles.firstOrNull()?.name ?: "") }
+    var selectedArticleId by remember { mutableStateOf<Long?>(existing?.entry?.articleId ?: vm.articles.firstOrNull { it.kind == ArticleKind.EXPENSE }?.id ?: vm.articles.firstOrNull()?.id) }
     var newArticle by remember { mutableStateOf("") }
     var useNewArticle by remember { mutableStateOf(false) }
     var planText by remember { mutableStateOf(existing?.let { Money.formatRu(it.entry.amountK) } ?: "") }
@@ -443,7 +443,7 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(Strings.t("name")) }, singleLine = true)
                 ExposedDropdownMenuBox(expanded = articleExpanded, onExpandedChange = { articleExpanded = it }) {
                     OutlinedTextField(
-                        value = if (useNewArticle) newArticle else selectedArticle,
+                        value = if (useNewArticle) newArticle else (vm.articles.firstOrNull { it.id == selectedArticleId }?.name ?: ""),
                         onValueChange = { if (useNewArticle) newArticle = it },
                         readOnly = !useNewArticle,
                         label = { Text(Strings.t("article")) },
@@ -460,7 +460,7 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
                                 enabled = false,
                             )
                             expenses.forEach { a ->
-                                DropdownMenuItem(text = { Text(a.name) }, onClick = { selectedArticle = a.name; useNewArticle = false; articleExpanded = false })
+                                DropdownMenuItem(text = { Text(a.name) }, onClick = { selectedArticleId = a.id; useNewArticle = false; articleExpanded = false })
                             }
                         }
                         if (incomes.isNotEmpty()) {
@@ -470,7 +470,7 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
                                 enabled = false,
                             )
                             incomes.forEach { a ->
-                                DropdownMenuItem(text = { Text(a.name) }, onClick = { selectedArticle = a.name; useNewArticle = false; articleExpanded = false })
+                                DropdownMenuItem(text = { Text(a.name) }, onClick = { selectedArticleId = a.id; useNewArticle = false; articleExpanded = false })
                             }
                         }
                         DropdownMenuItem(
@@ -489,8 +489,8 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
                 val date = RuFormats.parseDate(dateText) ?: state.date
                 val rawPlanK = Money.parseRu(planText) ?: 0L
                 val rawFactK = Money.parseRu(factText)
-                val articleName = if (useNewArticle) newArticle else selectedArticle
-                val article = vm.articles.firstOrNull { it.name == articleName }
+                val article = if (useNewArticle) null else vm.articles.firstOrNull { it.id == selectedArticleId }
+                val articleName = if (useNewArticle) newArticle else article?.name ?: ""
                 val kind = article?.kind ?: ArticleKind.fromAmount(rawPlanK)
                 val articleId = article?.id ?: run {
                     vm.addArticle(articleName, kind, temporal = false, critical = false)

@@ -53,16 +53,31 @@ class MigrationTest {
 
         repo.setPillowStart(5000L)
         assertEquals(5000L, repo.pillowBalanceK())
-        val pillowArticle = repo.ensureArticle("Подушка", -10000L)
-        val entryId = repo.insertEntry(kotlinx.datetime.LocalDate(2026, 12, 1), "в подушку", pillowArticle, -10000L, null, "test", "", 1.0)
-        assertEquals(5000L, repo.pillowBalanceK(), "plan-only entry must not move the pillow")
-        repo.setFact(entryId, -8000L)
-        assertEquals(13000L, repo.pillowBalanceK(), "fact moves the pillow")
-        repo.setFact(entryId, 0L)
-        assertEquals(5000L, repo.pillowBalanceK(), "zero fact = event happened with zero amount")
-        repo.deleteEntry(entryId)
-        assertEquals(5000L, repo.pillowBalanceK(), "entryId=$entryId remainingEntries=${repo.entries().map { it.entry.id.toString() + ':' + it.entry.name }}")
-        driver.close()
+        val opId = repo.insertPillowOp(kotlinx.datetime.LocalDate(2026, 12, 1), 10000L, "into")
+        val pillowEntry = repo.entries().firstOrNull { it.entry.note == "into" }
+        assertEquals(-10000L, pillowEntry?.entry?.amountK)
+        assertEquals(-10000L, pillowEntry?.entry?.factK)
+        assertEquals(dev.finhorizons.core.model.ArticleKind.EXPENSE, pillowEntry?.articleKind)
+        assertEquals(15000L, repo.pillowBalanceK())
+        repo.deleteEntry(pillowEntry!!.entry.id)
+        assertEquals(5000L, repo.pillowBalanceK(), "deleting the flow entry must remove the pillow op")
+        assertEquals(0, repo.pillowOps().size)
+        val opId2 = repo.insertPillowOp(kotlinx.datetime.LocalDate(2026, 12, 2), -3000L, "out")
+        assertEquals(2000L, repo.pillowBalanceK())
+        val outEntry = repo.entries().first { it.entry.note == "out" }
+        assertEquals(3000L, outEntry.entry.amountK)
+        assertEquals(dev.finhorizons.core.model.ArticleKind.INCOME, outEntry.articleKind)
+        repo.deletePillowOp(opId2)
+        assertEquals(5000L, repo.pillowBalanceK(), "deleting the pillow op must remove the flow entry")
+        assertTrue(repo.entries().none { it.entry.note == "out" })
+        val opId3 = repo.insertPillowOp(kotlinx.datetime.LocalDate(2026, 12, 3), 5000L, "upd")
+        repo.updatePillowOp(opId3, kotlinx.datetime.LocalDate(2026, 12, 4), 7000L, "upd2")
+        val updEntry = repo.entries().first { it.entry.note == "upd2" }
+        assertEquals(-7000L, updEntry.entry.amountK)
+        assertEquals(-7000L, updEntry.entry.factK)
+        assertEquals(kotlinx.datetime.LocalDate(2026, 12, 4), updEntry.entry.date)
+        assertEquals(12000L, repo.pillowBalanceK())
+                driver.close()
     }
 
     @Test

@@ -53,7 +53,7 @@ class CoreRepository(private val db: AppDatabase) {
     fun articles(): List<Article> = queries.selectAllArticles().executeAsList().map { it.toArticle() }
 
     fun findArticleByName(name: String): Article? =
-        queries.findArticleByName(name).executeAsOneOrNull()?.toArticle()
+        queries.findArticleByName(name).executeAsList().firstOrNull()?.toArticle()
 
     fun insertArticle(name: String, kind: ArticleKind, temporal: Boolean, critical: Boolean): Long {
         val nextSort = (queries.selectAllArticles().executeAsList().maxOfOrNull { it.sort_order } ?: 0L) + 1
@@ -65,7 +65,7 @@ class CoreRepository(private val db: AppDatabase) {
             sort_order = nextSort,
             hidden = 0L,
         )
-        return queries.findArticleByName(name).executeAsOne().id
+        return queries.findArticleByName(name).executeAsList().lastOrNull()?.id ?: 0L
     }
 
     fun ensureArticle(name: String, amountK: Long): Long =
@@ -118,7 +118,6 @@ class CoreRepository(private val db: AppDatabase) {
     }
 
     fun deleteEntry(id: Long) {
-        queries.deletePillowOpByEntry(id)
         queries.deleteEntry(id)
     }
 
@@ -162,10 +161,15 @@ class CoreRepository(private val db: AppDatabase) {
 
     fun setPillowStart(amountK: Long) = setMeta("pillow_start", Money.formatRu(amountK))
 
-    fun pillowBalanceK(): Long = pillowStartK() - Money.fromRoubles(queries.pillowEntriesSum().executeAsOne())
+    fun pillowBalanceK(): Long = pillowStartK() + Money.fromRoubles(queries.pillowOpsSum().executeAsOne().sum_amount)
 
-    fun insertPillowOp(date: LocalDate, amountK: Long, note: String, entryId: Long?) {
-        queries.insertPillowOp(date.toString(), Money.toRoubles(amountK), note, entryId)
+    fun insertPillowOp(date: LocalDate, amountK: Long, note: String): Long {
+        queries.insertPillowOp(date.toString(), Money.toRoubles(amountK), note, null)
+        return queries.selectMaxPillowOpId().executeAsOne().max_id ?: 0L
+    }
+
+    fun updatePillowOp(id: Long, date: LocalDate, amountK: Long, note: String) {
+        queries.updatePillowOp(date.toString(), Money.toRoubles(amountK), note, id)
     }
 
     fun updateCheck(check: CheckPoint) {
@@ -186,10 +190,6 @@ class CoreRepository(private val db: AppDatabase) {
     }
 
     fun deletePillowOp(id: Long) = queries.deletePillowOp(id)
-
-    companion object {
-        const val PILLOW_ARTICLE = "Подушка"
-    }
 
     fun recurringRules(): List<RecurringRule> = queries.selectRecurringRules().executeAsList().map {
         RecurringRule(

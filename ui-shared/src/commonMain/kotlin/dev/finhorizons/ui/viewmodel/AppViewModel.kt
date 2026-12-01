@@ -153,7 +153,20 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     fun pillowBalanceK(): Long = repo.pillowBalanceK()
 
-    val pillowEntries: List<EntryView> get() = entries.filter { it.articleName == CoreRepository.PILLOW_ARTICLE }
+    fun addPillowOp(date: LocalDate, amountK: Long, note: String) {
+        repo.insertPillowOp(date, amountK, note)
+        reload()
+    }
+
+    fun updatePillowOp(op: PillowOp, date: LocalDate, amountK: Long, note: String) {
+        repo.updatePillowOp(op.id, date, amountK, note)
+        reload()
+    }
+
+    fun deletePillowOp(id: Long) {
+        repo.deletePillowOp(id)
+        reload()
+    }
 
     fun addRecurring(articleId: Long, name: String, amountK: Long, period: RecurringPeriod, everyN: Long, startDate: LocalDate, note: String) {
         repo.insertRecurringRule(articleId, name, amountK, period, everyN, startDate, note)

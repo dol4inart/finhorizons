@@ -59,7 +59,58 @@ object DatabaseOpener {
             AppDatabase.Schema.migrate(driver, version, AppDatabase.Schema.version)
             driver.execute(null, "PRAGMA user_version = ${AppDatabase.Schema.version}", 0)
         }
+        ensurePillowSeed(driver)
         return AppDatabase(driver)
+    }
+
+    private const val PILLOW_ARTICLE = "Финансовая подушка"
+
+    private val pillowSeedAndTriggers = listOf(
+        "INSERT INTO articles(name, kind, temporal, critical, sort_order, hidden) " +
+            "SELECT '$PILLOW_ARTICLE', 'расход', 0, 0, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM articles), 0 " +
+            "WHERE NOT EXISTS(SELECT 1 FROM articles WHERE name = '$PILLOW_ARTICLE' AND kind = 'расход')",
+        "INSERT INTO articles(name, kind, temporal, critical, sort_order, hidden) " +
+            "SELECT '$PILLOW_ARTICLE', 'доход', 0, 0, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM articles), 0 " +
+            "WHERE NOT EXISTS(SELECT 1 FROM articles WHERE name = '$PILLOW_ARTICLE' AND kind = 'доход')",
+        "INSERT OR IGNORE INTO meta(key, value) SELECT 'pillow_article_expense', CAST(id AS TEXT) FROM articles WHERE name = '$PILLOW_ARTICLE' AND kind = 'расход' LIMIT 1",
+        "INSERT OR IGNORE INTO meta(key, value) SELECT 'pillow_article_income', CAST(id AS TEXT) FROM articles WHERE name = '$PILLOW_ARTICLE' AND kind = 'доход' LIMIT 1",
+        """CREATE TRIGGER IF NOT EXISTS pillow_op_ai AFTER INSERT ON pillow_ops WHEN NEW.entry_id IS NULL
+BEGIN
+    INSERT INTO entries(date, name, article_id, amount, note, grp, sort_order, fact)
+    SELECT NEW.date, a.name, a.id, -NEW.amount, NEW.note, '',
+           COALESCE((SELECT MAX(sort_order) FROM entries WHERE date = NEW.date), 0) + 1.0,
+           -NEW.amount
+    FROM articles a
+    WHERE a.id = CAST((SELECT value FROM meta WHERE key = CASE WHEN NEW.amount < 0 THEN 'pillow_article_income' ELSE 'pillow_article_expense' END) AS INTEGER);
+    UPDATE pillow_ops SET entry_id = last_insert_rowid() WHERE id = NEW.id;
+END""",
+        """CREATE TRIGGER IF NOT EXISTS pillow_op_au AFTER UPDATE ON pillow_ops
+WHEN NEW.entry_id IS NOT NULL
+ AND EXISTS(SELECT 1 FROM entries e WHERE e.id = NEW.entry_id AND e.amount != -NEW.amount)
+BEGIN
+    UPDATE entries SET date = NEW.date, amount = -NEW.amount, fact = -NEW.amount, note = NEW.note,
+        article_id = CAST((SELECT value FROM meta WHERE key = CASE WHEN NEW.amount < 0 THEN 'pillow_article_income' ELSE 'pillow_article_expense' END) AS INTEGER)
+    WHERE id = NEW.entry_id;
+END""",
+        """CREATE TRIGGER IF NOT EXISTS pillow_op_ad AFTER DELETE ON pillow_ops
+WHEN OLD.entry_id IS NOT NULL
+BEGIN
+    DELETE FROM entries WHERE id = OLD.entry_id;
+END""",
+        """CREATE TRIGGER IF NOT EXISTS entries_pillow_au AFTER UPDATE ON entries
+WHEN EXISTS(SELECT 1 FROM pillow_ops p WHERE p.entry_id = NEW.id AND p.amount != -NEW.amount)
+BEGIN
+    UPDATE pillow_ops SET date = NEW.date, amount = -NEW.amount, note = NEW.note WHERE entry_id = NEW.id;
+END""",
+        """CREATE TRIGGER IF NOT EXISTS entries_pillow_ad AFTER DELETE ON entries
+WHEN EXISTS(SELECT 1 FROM pillow_ops p WHERE p.entry_id = OLD.id)
+BEGIN
+    DELETE FROM pillow_ops WHERE entry_id = OLD.id;
+END""",
+    )
+
+    private fun ensurePillowSeed(driver: SqlDriver) {
+        pillowSeedAndTriggers.forEach { driver.execute(null, it, 0) }
     }
 
     fun backup(filePath: String?, backupDir: String?) {
