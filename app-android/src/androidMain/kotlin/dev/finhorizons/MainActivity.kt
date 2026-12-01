@@ -33,8 +33,8 @@ class MainActivity : ComponentActivity() {
         val sameResolution = modes.filter {
             it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight
         }
-        val best = (if (sameResolution.isNotEmpty()) sameResolution else modes).maxByOrNull { it.refreshRate }
-            ?: return
+        val candidates: List<android.view.Display.Mode> = if (sameResolution.isNotEmpty()) sameResolution else modes.toList()
+        val best = candidates.maxByOrNull { it.refreshRate } ?: return
         val attrs = window.attributes
         if (attrs.preferredDisplayModeId != best.modeId) {
             window.attributes = attrs.apply {
