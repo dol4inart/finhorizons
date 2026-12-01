@@ -99,7 +99,7 @@ class CoreRepository(private val db: AppDatabase) {
             sort_order = sortOrder,
             fact = factK?.let { Money.toRoubles(it) },
         )
-        val id = queries.selectMaxEntryId().executeAsOne()
+        val id = queries.selectMaxEntryId().executeAsOne().max_id
         syncPillowOp(id, date, amountK, note, articleNameById(articleId) == PILLOW_ARTICLE)
         return id
     }
