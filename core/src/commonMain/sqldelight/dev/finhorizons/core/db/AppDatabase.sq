@@ -98,7 +98,7 @@ INSERT INTO entries(date, name, article_id, amount, note, grp, sort_order, fact)
 VALUES(:date, :name, :article_id, :amount, :note, :grp, :sort_order, :fact);
 
 selectMaxEntryId:
-SELECT COALESCE(MAX(id), 0) AS max_id FROM entries;
+SELECT MAX(id) AS max_id FROM entries;
 
 updateEntry:
 UPDATE entries
