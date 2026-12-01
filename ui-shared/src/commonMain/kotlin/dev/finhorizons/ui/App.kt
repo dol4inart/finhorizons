@@ -18,7 +18,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +33,7 @@ import dev.finhorizons.core.repo.CoreRepository
 import dev.finhorizons.ui.flow.FlowScreen
 import dev.finhorizons.ui.pillow.PillowScreen
 import dev.finhorizons.ui.settings.SettingsScreen
+import dev.finhorizons.ui.splash.SplashScreen
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.summary.SummaryScreen
 import dev.finhorizons.ui.theme.FinHorizonsTheme
@@ -43,6 +46,11 @@ fun FinHorizonsApp(repo: CoreRepository, platform: PlatformActions) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     FinHorizonsTheme(vm.settings.theme, vm.settings.dynamicColor) {
+        LaunchedEffect(Unit) { vm.loadInitial() }
+        if (!vm.loaded) {
+            SplashScreen(Modifier.fillMaxSize())
+            return@FinHorizonsTheme
+        }
         var tab by remember { mutableStateOf(0) }
         val title = when (tab) {
             0 -> Strings.t("flow")

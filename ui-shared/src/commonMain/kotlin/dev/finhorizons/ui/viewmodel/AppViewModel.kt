@@ -28,6 +28,8 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.plus
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.todayIn
 
 class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
@@ -46,8 +48,18 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     val pillowOps = mutableStateListOf<PillowOp>()
     val recurring = mutableStateListOf<RecurringRule>()
 
+    var loaded by mutableStateOf(false)
+        private set
+
     init {
-        reload()
+        settings = repo.settings()
+        pillowBalance = repo.pillowBalanceK()
+        pillowStartK = repo.pillowStartK()
+    }
+
+    suspend fun loadInitial() {
+        withContext(Dispatchers.Default) { reload() }
+        loaded = true
     }
 
     fun reload() {
