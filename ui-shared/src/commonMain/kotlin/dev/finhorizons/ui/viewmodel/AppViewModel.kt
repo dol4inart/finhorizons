@@ -36,6 +36,10 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     var settings by mutableStateOf(repo.settings())
         private set
+    var pillowBalance by mutableStateOf(repo.pillowBalanceK())
+        private set
+    var pillowStart by mutableStateOf(repo.pillowStartK())
+        private set
     val entries = mutableStateListOf<EntryView>()
     val checks = mutableStateListOf<CheckPoint>()
     val articles = mutableStateListOf<Article>()
@@ -48,6 +52,8 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     fun reload() {
         settings = repo.settings()
+        pillowBalance = repo.pillowBalanceK()
+        pillowStart = repo.pillowStartK()
         entries.clear()
         entries.addAll(repo.entries())
         checks.clear()
@@ -144,14 +150,10 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         reload()
     }
 
-    fun pillowStartK(): Long = repo.pillowStartK()
-
     fun setPillowStart(amountK: Long) {
         repo.setPillowStart(amountK)
         reload()
     }
-
-    fun pillowBalanceK(): Long = repo.pillowBalanceK()
 
     fun addPillowOp(date: LocalDate, amountK: Long, note: String) {
         repo.insertPillowOp(date, amountK, note)

@@ -52,8 +52,8 @@ fun PillowScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         item {
             FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
                 FhSettingsRow(
-                    headline = "${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalanceK())}",
-                    supporting = "${Strings.t("pillow_start")}: ${vm.money(vm.pillowStartK())}",
+                    headline = "${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalance)}",
+                    supporting = "${Strings.t("pillow_start")}: ${vm.money(vm.pillowStart)}",
                     icon = Icons.Default.Savings,
                     onClick = { showStart = true },
                     trailing = { FhChevron() },
@@ -99,20 +99,20 @@ fun PillowScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
 
 @Composable
 private fun PillowStartDialog(vm: AppViewModel, onDismiss: () -> Unit) {
-    var start by remember { mutableStateOf(Money.formatRu(vm.pillowStartK())) }
+    var start by remember { mutableStateOf(Money.formatRu(vm.pillowStart)) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(Strings.t("pillow")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalanceK())}")
+                Text("${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalance)}")
                 OutlinedTextField(start, { start = it }, label = { Text("${Strings.t("pillow_start")}, ₽") }, singleLine = true)
                 Text(Strings.t("pillow_hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                vm.setPillowStart(Money.parseRu(start) ?: vm.pillowStartK())
+                vm.setPillowStart(Money.parseRu(start) ?: vm.pillowStart)
                 onDismiss()
             }) { Text(Strings.t("save")) }
         },

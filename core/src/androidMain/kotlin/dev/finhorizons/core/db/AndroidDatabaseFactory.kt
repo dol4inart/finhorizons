@@ -25,6 +25,7 @@ object AndroidDatabaseFactory {
             }
             else -> AndroidSqliteDriver(AppDatabase.Schema, context, name)
         }
+        if (driver !is ReadOnlyDriver) DatabaseOpener.ensurePillowSeed(driver)
         return AppDatabase(driver) to driver
     }
 

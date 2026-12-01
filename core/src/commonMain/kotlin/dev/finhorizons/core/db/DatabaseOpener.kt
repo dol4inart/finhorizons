@@ -109,7 +109,7 @@ BEGIN
 END""",
     )
 
-    private fun ensurePillowSeed(driver: SqlDriver) {
+    fun ensurePillowSeed(driver: SqlDriver) {
         pillowSeedAndTriggers.forEach { driver.execute(null, it, 0) }
     }
 

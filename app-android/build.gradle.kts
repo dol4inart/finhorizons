@@ -22,6 +22,15 @@ kotlin {
 android {
     namespace = "dev.finhorizons"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
+    signingConfigs {
+        debug {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+            storeType = "PKCS12"
+        }
+    }
     defaultConfig {
         applicationId = "dev.finhorizons"
         minSdk = libs.versions.android.minSdk.get().toInt()

@@ -33,3 +33,5 @@ google-services.json
 
 # Android Profiling
 *.hprof
+# shared DEBUG keystore is committed on purpose (debug-only, password 'android')
+!app-android/debug.keystore
