@@ -161,7 +161,7 @@ class CoreRepository(private val db: AppDatabase) {
 
     fun setPillowStart(amountK: Long) = setMeta("pillow_start", Money.formatRu(amountK))
 
-    fun pillowBalanceK(): Long = pillowStartK() + Money.fromRoubles(queries.pillowOpsSum().executeAsOne().sum_amount ?: 0.0)
+    fun pillowBalanceK(): Long = pillowStartK() - Money.fromRoubles(queries.pillowOpsFactSum().executeAsOne().sum_fact ?: 0.0)
 
     fun insertPillowOp(date: LocalDate, amountK: Long, note: String): Long {
         queries.insertPillowOp(date.toString(), Money.toRoubles(amountK), note, null)

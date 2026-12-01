@@ -56,17 +56,22 @@ class MigrationTest {
         val opId = repo.insertPillowOp(kotlinx.datetime.LocalDate(2026, 12, 1), 10000L, "into")
         val pillowEntry = repo.entries().firstOrNull { it.entry.note == "into" }
         assertEquals(-10000L, pillowEntry?.entry?.amountK)
-        assertEquals(-10000L, pillowEntry?.entry?.factK)
+        assertEquals(0L, pillowEntry?.entry?.factK)
         assertEquals(dev.finhorizons.core.model.ArticleKind.EXPENSE, pillowEntry?.articleKind)
-        assertEquals(15000L, repo.pillowBalanceK())
-        repo.deleteEntry(pillowEntry!!.entry.id)
+        assertEquals(5000L, repo.pillowBalanceK(), "fact 0 must not move the pillow")
+        repo.setFact(pillowEntry!!.entry.id, -10000L)
+        assertEquals(15000L, repo.pillowBalanceK(), "fact moves the pillow")
+        repo.deleteEntry(pillowEntry.entry.id)
         assertEquals(5000L, repo.pillowBalanceK(), "deleting the flow entry must remove the pillow op")
         assertEquals(0, repo.pillowOps().size)
         val opId2 = repo.insertPillowOp(kotlinx.datetime.LocalDate(2026, 12, 2), -3000L, "out")
-        assertEquals(2000L, repo.pillowBalanceK())
         val outEntry = repo.entries().first { it.entry.note == "out" }
         assertEquals(3000L, outEntry.entry.amountK)
+        assertEquals(0L, outEntry.entry.factK)
         assertEquals(dev.finhorizons.core.model.ArticleKind.INCOME, outEntry.articleKind)
+        assertEquals(5000L, repo.pillowBalanceK())
+        repo.setFact(outEntry.entry.id, 3000L)
+        assertEquals(2000L, repo.pillowBalanceK())
         repo.deletePillowOp(opId2)
         assertEquals(5000L, repo.pillowBalanceK(), "deleting the pillow op must remove the flow entry")
         assertTrue(repo.entries().none { it.entry.note == "out" })
@@ -74,9 +79,9 @@ class MigrationTest {
         repo.updatePillowOp(opId3, kotlinx.datetime.LocalDate(2026, 12, 4), 7000L, "upd2")
         val updEntry = repo.entries().first { it.entry.note == "upd2" }
         assertEquals(-7000L, updEntry.entry.amountK)
-        assertEquals(-7000L, updEntry.entry.factK)
+        assertEquals(0L, updEntry.entry.factK)
         assertEquals(kotlinx.datetime.LocalDate(2026, 12, 4), updEntry.entry.date)
-        assertEquals(12000L, repo.pillowBalanceK())
+        assertEquals(5000L, repo.pillowBalanceK())
                 driver.close()
     }
 

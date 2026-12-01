@@ -165,8 +165,8 @@ UPDATE recurring_rules
 SET article_id = :article_id, name = :name, amount = :amount, period = :period, every_n = :every_n, start_date = :start_date, note = :note
 WHERE id = :id;
 
-pillowOpsSum:
-SELECT SUM(amount) AS sum_amount FROM pillow_ops;
+pillowOpsFactSum:
+SELECT SUM(e.fact) AS sum_fact FROM pillow_ops p JOIN entries e ON e.id = p.entry_id;
 
 selectMaxPillowOpId:
 SELECT MAX(id) AS max_id FROM pillow_ops;
