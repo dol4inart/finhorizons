@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         Choreographer.getInstance().removeFrameCallback(frameCallback)
-        onBackPressedDispatcher.removeCallback(backCallback)
+        backCallback.remove()
         super.onDestroy()
     }
 
