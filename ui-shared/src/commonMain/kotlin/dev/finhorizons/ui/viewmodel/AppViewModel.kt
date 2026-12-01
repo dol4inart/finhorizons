@@ -38,7 +38,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         private set
     var pillowBalance by mutableStateOf(repo.pillowBalanceK())
         private set
-    var pillowStart by mutableStateOf(repo.pillowStartK())
+    var pillowStartK by mutableStateOf(repo.pillowStartK())
         private set
     val entries = mutableStateListOf<EntryView>()
     val checks = mutableStateListOf<CheckPoint>()
@@ -53,7 +53,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     fun reload() {
         settings = repo.settings()
         pillowBalance = repo.pillowBalanceK()
-        pillowStart = repo.pillowStartK()
+        pillowStartK = repo.pillowStartK()
         entries.clear()
         entries.addAll(repo.entries())
         checks.clear()

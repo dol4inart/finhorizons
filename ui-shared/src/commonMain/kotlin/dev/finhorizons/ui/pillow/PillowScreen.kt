@@ -53,7 +53,7 @@ fun PillowScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
                 FhSettingsRow(
                     headline = "${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalance)}",
-                    supporting = "${Strings.t("pillow_start")}: ${vm.money(vm.pillowStart)}",
+                    supporting = "${Strings.t("pillow_start")}: ${vm.money(vm.pillowStartK)}",
                     icon = Icons.Default.Savings,
                     onClick = { showStart = true },
                     trailing = { FhChevron() },
@@ -99,7 +99,7 @@ fun PillowScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
 
 @Composable
 private fun PillowStartDialog(vm: AppViewModel, onDismiss: () -> Unit) {
-    var start by remember { mutableStateOf(Money.formatRu(vm.pillowStart)) }
+    var start by remember { mutableStateOf(Money.formatRu(vm.pillowStartK)) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(Strings.t("pillow")) },
@@ -112,7 +112,7 @@ private fun PillowStartDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                vm.setPillowStart(Money.parseRu(start) ?: vm.pillowStart)
+                vm.setPillowStart(Money.parseRu(start) ?: vm.pillowStartK)
                 onDismiss()
             }) { Text(Strings.t("save")) }
         },
