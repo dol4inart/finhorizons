@@ -4,6 +4,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import dev.finhorizons.core.db.DatabaseOpener
 import dev.finhorizons.core.io.CsvIO
 import dev.finhorizons.core.io.ExportService
+import dev.finhorizons.core.io.ImportApply
 import dev.finhorizons.core.io.ImportService
 import dev.finhorizons.core.io.XlsxIO
 import dev.finhorizons.core.repo.CoreRepository
