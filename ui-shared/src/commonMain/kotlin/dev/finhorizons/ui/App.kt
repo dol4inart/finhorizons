@@ -51,7 +51,7 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
     var vm by remember { mutableStateOf<AppViewModel?>(null) }
     LaunchedEffect(Unit) {
         val v = withContext(Dispatchers.Default) { AppViewModel(repoFactory(), platform) }
-        v.loadInitial(minSplashMillis = 5000L)
+        v.loadInitial()
         vm = v
     }
     val currentVm = vm
