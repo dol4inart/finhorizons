@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -161,7 +162,12 @@ fun FlowScreen(
                     onDelete = { view ->
                         vm.deleteEntry(view.entry.id)
                         scope.launch {
-                            val res = snackbarHostState.showSnackbar(Strings.t("deleted"), actionLabel = Strings.t("undo"))
+                            val res = snackbarHostState.showSnackbar(
+                                Strings.t("deleted"),
+                                actionLabel = Strings.t("undo"),
+                                withDismissAction = true,
+                                duration = SnackbarDuration.Long,
+                            )
                             if (res == SnackbarResult.ActionPerformed) {
                                 vm.addEntry(view.entry.date, view.entry.name, view.entry.articleId, view.entry.amountK, view.entry.factK, view.entry.note, view.entry.group)
                             }
