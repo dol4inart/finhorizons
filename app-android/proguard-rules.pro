@@ -1,0 +1,2 @@
+-keep class app.cash.sqldelight.** { *; }
+-dontwarn org.slf4j.**
