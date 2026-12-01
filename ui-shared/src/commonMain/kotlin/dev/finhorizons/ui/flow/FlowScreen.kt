@@ -103,7 +103,8 @@ fun FlowScreen(
     var proposalsVisible by remember { mutableStateOf(true) }
 
     val today = vm.today()
-    val filtered = vm.entries.filter { view ->
+    val entriesSnapshot = vm.entries.toList()
+    val filtered = remember(entriesSnapshot, filter) { entriesSnapshot.filter { view ->
         when (filter) {
             PeriodFilter.ALL -> true
             PeriodFilter.MONTH -> RuFormats.monthKey(view.entry.date) == RuFormats.monthKey(today)
@@ -113,9 +114,9 @@ fun FlowScreen(
                 view.entry.date >= weekStart && view.entry.date <= weekStart.plus(6, kotlinx.datetime.DateTimeUnit.DAY)
             }
         }
-    }
+    } }
     val balances = vm.balanceByEntryId
-    val proposals = vm.proposals()
+    val proposals = vm.proposals
 
     Column(modifier.fillMaxSize()) {
         Row(
@@ -208,16 +209,17 @@ private fun DaysView(
     onFactClick: (EntryView) -> Unit,
     onDelete: (EntryView) -> Unit,
 ) {
-    val byMonth = entries.groupBy { RuFormats.monthKey(it.entry.date) }.toSortedMap()
-    val months = vm.months.associateBy { it.month }
+    val byMonth = remember(entries) { entries.groupBy { RuFormats.monthKey(it.entry.date) }.toSortedMap() }
+    val byMonthDay = remember(byMonth) { byMonth.mapValues { (_, me) -> me.groupBy { it.entry.date }.toSortedMap() } }
+    val months = remember(vm.months) { vm.months.associateBy { it.month } }
     val listState = rememberLazyListState()
     val today = vm.today()
     LaunchedEffect(Unit) {
         var index = if (proposals.isNotEmpty() && proposalsVisible) 1 else 0
         var target = -1
-        outer@ for ((_, monthEntries) in byMonth) {
+        outer@ for ((_, dayMap) in byMonthDay) {
             index++
-            for ((date, dayEntries) in monthEntries.groupBy { it.entry.date }.toSortedMap()) {
+            for ((date, dayEntries) in dayMap) {
                 if (date >= today) {
                     target = index
                     break@outer
@@ -255,7 +257,7 @@ private fun DaysView(
                 }
             }
         }
-        byMonth.forEach { (monthKey, monthEntries) ->
+        byMonthDay.forEach { (monthKey, dayMap) ->
             item(key = "m-$monthKey") {
                 val summary = months[monthKey]
                 val cs = MaterialTheme.colorScheme
@@ -281,8 +283,7 @@ private fun DaysView(
                     }
                 }
             }
-            val byDay = monthEntries.groupBy { it.entry.date }.toSortedMap()
-            byDay.forEach { (date, dayEntries) ->
+            dayMap.forEach { (date, dayEntries) ->
                 val dayChecks = vm.checks.filter { it.date == date }
                 item(key = "d-$date") {
                     Row(
@@ -377,7 +378,7 @@ private fun EntryRow(
 
 @Composable
 private fun ArticlesView(vm: AppViewModel, entries: List<EntryView>) {
-    val byMonth = entries.groupBy { RuFormats.monthKey(it.entry.date) }.toSortedMap()
+    val byMonth = remember(entries) { entries.groupBy { RuFormats.monthKey(it.entry.date) }.toSortedMap() }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) {
         val currentMonth = RuFormats.monthKey(vm.today())

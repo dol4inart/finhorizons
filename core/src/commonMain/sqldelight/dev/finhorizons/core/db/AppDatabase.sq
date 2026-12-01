@@ -147,6 +147,9 @@ SELECT last_insert_rowid();
 countEntriesByArticle:
 SELECT COUNT(*) FROM entries WHERE article_id = :article_id;
 
+countEntriesGroupByArticle:
+SELECT article_id, COUNT(*) AS cnt FROM entries GROUP BY article_id;
+
 selectRecurringRules:
 SELECT r.id, r.article_id, r.name, r.amount, r.period, r.every_n, r.start_date, r.note,
        a.name AS article_name, a.kind AS article_kind

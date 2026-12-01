@@ -180,7 +180,7 @@ fun SettingsSubPage(
                                 FhSettingsRow(
                                     headline = a.name,
                                     supporting = "${if (a.temporal) "${Strings.t("temporal")}, " else ""}${if (a.critical) Strings.t("critical") else ""}" +
-                                        if (vm.articleEntryCount(a.id) > 0L) " · ${vm.articleEntryCount(a.id)}" else "",
+                                        if ((vm.articleEntryCounts[a.id] ?: 0L) > 0L) " · ${vm.articleEntryCounts[a.id]}" else "",
                                     trailing = {
                                         Row {
                                             IconButton(onClick = { editArticle = a }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }

@@ -125,6 +125,9 @@ class CoreRepository(private val db: AppDatabase) {
 
     fun articleEntryCount(articleId: Long): Long = queries.countEntriesByArticle(articleId).executeAsOne()
 
+    fun articleEntryCounts(): Map<Long, Long> =
+        queries.countEntriesGroupByArticle().executeAsList().associate { it.article_id to it.cnt }
+
     fun updateArticle(article: Article) {
         queries.updateArticle(
             name = article.name,

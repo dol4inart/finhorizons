@@ -50,6 +50,10 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         private set
     var monthFactSums by mutableStateOf<Map<String, Pair<Long, Long>>>(emptyMap())
         private set
+    var articleEntryCounts by mutableStateOf<Map<Long, Long>>(emptyMap())
+        private set
+    var proposals by mutableStateOf<List<Pair<RecurringRule, LocalDate>>>(emptyList())
+        private set
     val entries = mutableStateListOf<EntryView>()
     val checks = mutableStateListOf<CheckPoint>()
     val articles = mutableStateListOf<Article>()
@@ -95,6 +99,8 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
             val exp = list.sumOf { it.entry.factK?.takeIf { f -> f < 0 }?.let { -it } ?: 0L }
             inc to exp
         }
+        articleEntryCounts = repo.articleEntryCounts()
+        proposals = computeProposals()
     }
 
     fun replaceRepo(newRepo: CoreRepository) {
@@ -230,7 +236,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         return out
     }
 
-    fun proposals(): List<Pair<RecurringRule, LocalDate>> {
+    private fun computeProposals(): List<Pair<RecurringRule, LocalDate>> {
         val today = today()
         val horizonEnd = entries.maxOfOrNull { it.entry.date } ?: today
         val from = maxOf(today, entries.minOfOrNull { it.entry.date } ?: today)

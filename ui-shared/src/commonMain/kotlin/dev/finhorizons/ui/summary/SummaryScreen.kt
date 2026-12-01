@@ -24,7 +24,7 @@ import dev.finhorizons.ui.viewmodel.AppViewModel
 fun SummaryScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     val months = vm.months
     val cs = MaterialTheme.colorScheme
-    val byArticle = vm.entries
+    val byArticle = remember(vm.entries.toList()) { vm.entries
         .groupBy { it.articleName }
         .mapValues { (_, list) ->
             val plan = list.sumOf { it.entry.amountK }
@@ -32,7 +32,7 @@ fun SummaryScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             plan to eff
         }
         .toList()
-        .sortedByDescending { if (it.second.second < 0) -it.second.second else it.second.second }
+        .sortedByDescending { if (it.second.second < 0) -it.second.second else it.second.second } }
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
