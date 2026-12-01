@@ -9,6 +9,7 @@ import android.view.Choreographer
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -21,6 +22,10 @@ import dev.finhorizons.ui.UiBackState
 
 class MainActivity : ComponentActivity() {
     private var lastBackMs = 0L
+
+    private val backCallback = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() = handleBack()
+    }
 
     private val frameCallback = object : Choreographer.FrameCallback {
         private var last = 0L
@@ -46,7 +51,7 @@ class MainActivity : ComponentActivity() {
             UiBackState.imeOpen = insets.isVisible(WindowInsetsCompat.Type.ime())
             insets
         }
-        onBackPressedDispatcher.addCallback { handleBack() }
+        onBackPressedDispatcher.addCallback(backCallback)
         val backupDir = getExternalFilesDir("backups")?.absolutePath
             ?: filesDir.resolve("backups").absolutePath
         val platform = PlatformActions(this, AndroidDatabaseFactory.DEFAULT_NAME, backupDir)
@@ -82,6 +87,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         Choreographer.getInstance().removeFrameCallback(frameCallback)
+        onBackPressedDispatcher.removeCallback(backCallback)
         super.onDestroy()
     }
 
