@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
             UiBackState.imeOpen = insets.isVisible(WindowInsetsCompat.Type.ime())
             insets
         }
-        onBackPressedDispatcher.addCallback(this) { handleBack() }
+        onBackPressedDispatcher.addCallback { handleBack() }
         val backupDir = getExternalFilesDir("backups")?.absolutePath
             ?: filesDir.resolve("backups").absolutePath
         val platform = PlatformActions(this, AndroidDatabaseFactory.DEFAULT_NAME, backupDir)
