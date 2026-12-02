@@ -9,4 +9,5 @@ object UiBackState {
     var dialogClose by mutableStateOf<(() -> Unit)?>(null)
     var subPageOpen by mutableStateOf(false)
     var closeSubPage by mutableStateOf<(() -> Unit)?>(null)
+    var onExit: (() -> Unit)? = null
 }

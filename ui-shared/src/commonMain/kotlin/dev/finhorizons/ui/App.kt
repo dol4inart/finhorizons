@@ -22,6 +22,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +62,17 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
             return@FinHorizonsTheme
         }
         val vm = currentVm
+        LaunchedEffect(vm.settings.backupMode, vm.settings.backupEveryDays, vm.settings.backupAtTime) {
+            if (vm.settings.backupMode == "scheduled" && platform.scheduledBackupSupported()) {
+                platform.scheduleBackups(vm.settings.backupEveryDays, vm.settings.backupAtTime)
+            } else {
+                platform.cancelScheduledBackups()
+            }
+        }
+        DisposableEffect(vm) {
+            UiBackState.onExit = { vm.onAppExit() }
+            onDispose { }
+        }
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         var tab by remember { mutableStateOf(0) }
@@ -71,6 +83,7 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
         }
         val title = when (settingsPage) {
             "appearance" -> Strings.t("section_theme")
+            "backups" -> Strings.t("backups")
             "import_master" -> Strings.t("import_master")
             "flow" -> Strings.t("section_flow_appearance")
             "language" -> Strings.t("language")

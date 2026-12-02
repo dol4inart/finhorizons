@@ -7,6 +7,12 @@ import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import dev.finhorizons.ui.backup.AndroidBackups
+import dev.finhorizons.ui.backup.BackupWorker
+import java.util.concurrent.TimeUnit
 import androidx.core.content.FileProvider
 import dev.finhorizons.core.db.AndroidDatabaseFactory
 import dev.finhorizons.core.db.AppDatabase
@@ -27,6 +33,22 @@ actual class PlatformActions(
     private var driver: app.cash.sqldelight.db.SqlDriver? = null
 
     private var pending: Continuation<Pair<String, ByteArray>?>? = null
+    private var pendingFolder: ((String?) -> Unit)? = null
+    private val treePicker: ActivityResultLauncher<Uri?> =
+        activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            val cb = pendingFolder
+            pendingFolder = null
+            if (uri != null) {
+                activity.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+                AndroidBackups.saveTreeUri(activity, uri)
+                cb?.invoke(AndroidBackups.backupDirLabel(activity))
+            } else {
+                cb?.invoke(null)
+            }
+        }
     private val picker: ActivityResultLauncher<Array<String>> =
         activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             val cont = pending
@@ -82,5 +104,33 @@ actual class PlatformActions(
         val (db, drv) = AndroidDatabaseFactory.createWithDriver(activity, dbName, backupDir)
         driver = drv
         return CoreRepository(db)
+    }
+
+    actual fun chooseBackupFolder(onPicked: (String?) -> Unit) {
+        pendingFolder = onPicked
+        treePicker.launch(null)
+    }
+
+    actual fun backupNow(keepCopies: Int, keepDays: Int): Boolean =
+        AndroidBackups.backupNow(activity, keepCopies, keepDays)
+
+    actual fun hasBackupFolder(): Boolean = AndroidBackups.treeUri(activity) != null
+
+    actual fun scheduledBackupSupported(): Boolean = true
+
+    actual fun scheduleBackups(everyDays: Int, atTime: String) {
+        val days = everyDays.coerceIn(1, 30)
+        val request = PeriodicWorkRequestBuilder<BackupWorker>(days.toLong(), TimeUnit.DAYS)
+            .setInitialDelay(AndroidBackups.initialDelayMillis(atTime), TimeUnit.MILLISECONDS)
+            .build()
+        WorkManager.getInstance(activity).enqueueUniquePeriodicWork(
+            "finhorizons-backup",
+            ExistingPeriodicWorkPolicy.UPDATE,
+            request,
+        )
+    }
+
+    actual fun cancelScheduledBackups() {
+        WorkManager.getInstance(activity).cancelUniqueWork("finhorizons-backup")
     }
 }

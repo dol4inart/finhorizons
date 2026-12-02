@@ -37,6 +37,11 @@ class CoreRepository(private val db: AppDatabase) {
         dynamicColor = meta("dynamic_color") != "0",
         flowFilter = meta("flow_filter") ?: "all",
         flowView = meta("flow_view") ?: "days",
+        backupMode = meta("backup_mode") ?: "off",
+        backupKeepCopies = meta("backup_keep_copies")?.toIntOrNull() ?: 10,
+        backupKeepDays = meta("backup_keep_days")?.toIntOrNull() ?: 0,
+        backupEveryDays = meta("backup_every_days")?.toIntOrNull() ?: 1,
+        backupAtTime = meta("backup_at_time") ?: "03:00",
     )
 
     fun saveSettings(settings: Settings) {
@@ -48,6 +53,11 @@ class CoreRepository(private val db: AppDatabase) {
         setMeta("dynamic_color", if (settings.dynamicColor) "1" else "0")
         setMeta("flow_filter", settings.flowFilter)
         setMeta("flow_view", settings.flowView)
+        setMeta("backup_mode", settings.backupMode)
+        setMeta("backup_keep_copies", settings.backupKeepCopies.toString())
+        setMeta("backup_keep_days", settings.backupKeepDays.toString())
+        setMeta("backup_every_days", settings.backupEveryDays.toString())
+        setMeta("backup_at_time", settings.backupAtTime)
     }
 
     fun articles(): List<Article> = queries.selectAllArticles().executeAsList().map { it.toArticle() }

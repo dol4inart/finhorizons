@@ -85,6 +85,11 @@ class MainActivity : ComponentActivity() {
         applyHighRefreshRate()
     }
 
+    override fun onStop() {
+        UiBackState.onExit?.invoke()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         Choreographer.getInstance().removeFrameCallback(frameCallback)
         backCallback.remove()

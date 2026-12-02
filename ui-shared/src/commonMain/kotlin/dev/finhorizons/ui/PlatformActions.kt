@@ -10,4 +10,10 @@ expect class PlatformActions {
     fun defaultBackupDir(): String
     fun closeDatabase()
     fun reopenDatabase(): CoreRepository
+    fun chooseBackupFolder(onPicked: (String?) -> Unit)
+    fun backupNow(keepCopies: Int, keepDays: Int): Boolean
+    fun hasBackupFolder(): Boolean
+    fun scheduledBackupSupported(): Boolean
+    fun scheduleBackups(everyDays: Int, atTime: String)
+    fun cancelScheduledBackups()
 }

@@ -156,6 +156,82 @@ fun SettingsSubPage(
                     }
                 }
             }
+            "backups" -> {
+                item { FhSectionHeader(Strings.t("backups")) }
+                item {
+                    FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        Text(
+                            Strings.t("backup_mode"),
+                            Modifier.padding(start = 16.dp, top = 6.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        listOf("off" to "backup_mode_off", "each_edit" to "backup_mode_each_edit", "on_exit" to "backup_mode_on_exit").forEach { (value, key) ->
+                            FhSettingsRow(
+                                headline = Strings.t(key),
+                                onClick = { vm.saveSettings(vm.settings.copy(backupMode = value)) },
+                                trailing = { RadioButton(selected = vm.settings.backupMode == value, onClick = { vm.saveSettings(vm.settings.copy(backupMode = value)) }) },
+                            )
+                        }
+                        if (vm.platform.scheduledBackupSupported()) {
+                            FhSettingsRow(
+                                headline = Strings.t("backup_mode_scheduled"),
+                                onClick = { vm.saveSettings(vm.settings.copy(backupMode = "scheduled")) },
+                                trailing = { RadioButton(selected = vm.settings.backupMode == "scheduled", onClick = { vm.saveSettings(vm.settings.copy(backupMode = "scheduled")) }) },
+                            )
+                        }
+                        FhDivider()
+                        FhSettingsRow(
+                            headline = Strings.t("backup_folder"),
+                            supporting = if (vm.platform.hasBackupFolder()) Strings.t("backup_folder_pick") else Strings.t("backup_folder_none"),
+                            onClick = { vm.platform.chooseBackupFolder { } },
+                            trailing = { FhChevron() },
+                        )
+                        FhDivider()
+                        var keepCopies by remember { mutableStateOf(vm.settings.backupKeepCopies.toString()) }
+                        var keepDays by remember { mutableStateOf(vm.settings.backupKeepDays.toString()) }
+                        OutlinedTextField(
+                            keepCopies,
+                            { keepCopies = it; it.toIntOrNull()?.let { n -> vm.saveSettings(vm.settings.copy(backupKeepCopies = n.coerceIn(1, 100))) } },
+                            label = { Text(Strings.t("backup_keep_copies")) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                        )
+                        OutlinedTextField(
+                            keepDays,
+                            { keepDays = it; it.toIntOrNull()?.let { n -> vm.saveSettings(vm.settings.copy(backupKeepDays = n.coerceIn(0, 3650))) } },
+                            label = { Text(Strings.t("backup_keep_days")) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                        )
+                        if (vm.settings.backupMode == "scheduled" && vm.platform.scheduledBackupSupported()) {
+                            var everyDays by remember { mutableStateOf(vm.settings.backupEveryDays.toString()) }
+                            var atTime by remember { mutableStateOf(vm.settings.backupAtTime) }
+                            OutlinedTextField(
+                                everyDays,
+                                { everyDays = it; it.toIntOrNull()?.let { n -> vm.saveSettings(vm.settings.copy(backupEveryDays = n.coerceIn(1, 30))) } },
+                                label = { Text(Strings.t("backup_every_days")) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                            )
+                            OutlinedTextField(
+                                atTime,
+                                { atTime = it; vm.saveSettings(vm.settings.copy(backupAtTime = it)) },
+                                label = { Text(Strings.t("backup_at_time")) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                            )
+                        }
+                        FhDivider()
+                        FhSettingsRow(
+                            headline = Strings.t("backup_now"),
+                            icon = Icons.Default.Save,
+                            onClick = { vm.backupNow() },
+                            trailing = { FhChevron() },
+                        )
+                    }
+                }
+            }
             "import_master" -> {
                 item {
                     ImportMasterScreen(vm, snackbarHostState, scope, Modifier.fillMaxSize())

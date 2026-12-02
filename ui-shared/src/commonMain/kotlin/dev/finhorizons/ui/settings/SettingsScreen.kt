@@ -80,6 +80,8 @@ fun SettingsScreen(
         item { NavCard(Strings.t("language"), Icons.Default.Language) { onNavigate("language") } }
         item { FhSectionHeader(Strings.t("articles")) }
         item { NavCard(Strings.t("articles"), Icons.Default.Article) { onNavigate("articles") } }
+        item { FhSectionHeader(Strings.t("backups")) }
+        item { NavCard(Strings.t("backups"), Icons.Default.Save) { onNavigate("backups") } }
         item { FhSectionHeader(Strings.t("export")) }
         item {
             FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {

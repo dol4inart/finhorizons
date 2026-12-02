@@ -97,4 +97,9 @@ data class Settings(
     val dynamicColor: Boolean = true,
     val flowFilter: String = "all",
     val flowView: String = "days",
+    val backupMode: String = "off",
+    val backupKeepCopies: Int = 10,
+    val backupKeepDays: Int = 0,
+    val backupEveryDays: Int = 1,
+    val backupAtTime: String = "03:00",
 )

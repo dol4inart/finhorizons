@@ -65,11 +65,26 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     var loaded by mutableStateOf(false)
         private set
+    var dirty by mutableStateOf(false)
+        private set
 
     init {
         settings = repo.settings()
         pillowBalance = repo.pillowBalanceK()
         pillowStartK = repo.pillowStartK()
+    }
+
+    private fun noteEdited() {
+        dirty = true
+        if (settings.backupMode == "each_edit") performBackup()
+    }
+
+    fun onAppExit() {
+        if (settings.backupMode == "on_exit" && dirty) performBackup()
+    }
+
+    private fun performBackup() {
+        if (platform.backupNow(settings.backupKeepCopies, settings.backupKeepDays)) dirty = false
     }
 
     suspend fun loadInitial(minSplashMillis: Long = 0L) {
@@ -132,31 +147,37 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         group: String,
     ) {
         repo.insertEntry(date, name, articleId, amountK, factK, note, group, repo.nextSortOrder(date))
+        noteEdited()
         reload()
     }
 
     fun updateEntry(entry: Entry, name: String, articleId: Long, amountK: Long, factK: Long?, note: String, group: String, date: LocalDate) {
         repo.updateEntry(entry.copy(name = name, articleId = articleId, amountK = amountK, factK = factK, note = note, group = group, date = date))
+        noteEdited()
         reload()
     }
 
     fun deleteEntry(id: Long) {
         repo.deleteEntry(id)
+        noteEdited()
         reload()
     }
 
     fun setFact(id: Long, factK: Long?) {
         repo.setFact(id, factK)
+        noteEdited()
         reload()
     }
 
     fun addArticle(name: String, kind: ArticleKind, temporal: Boolean, critical: Boolean) {
         repo.insertArticle(name, kind, temporal, critical)
+        noteEdited()
         reload()
     }
 
     fun updateArticle(article: Article, name: String, kind: ArticleKind, temporal: Boolean, critical: Boolean) {
         repo.updateArticle(article.copy(name = name, kind = kind, temporal = temporal, critical = critical))
+        noteEdited()
         reload()
     }
 
@@ -167,57 +188,68 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     fun deleteArticle(articleId: Long): Boolean {
         if (repo.articleEntryCount(articleId) > 0L) return false
         repo.deleteArticle(articleId)
+        noteEdited()
         reload()
         return true
     }
 
     fun addCheck(date: LocalDate, title: String, note: String) {
         repo.insertCheck(date, title, note)
+        noteEdited()
         reload()
     }
 
     fun updateCheck(check: CheckPoint, date: LocalDate, title: String, note: String) {
         repo.updateCheck(check.copy(date = date, title = title, note = note))
+        noteEdited()
         reload()
     }
 
     fun deleteCheck(id: Long) {
         repo.deleteCheck(id)
+        noteEdited()
         reload()
     }
 
     fun setPillowStart(amountK: Long) {
         repo.setPillowStart(amountK)
+        noteEdited()
         reload()
     }
 
     fun addPillowOp(date: LocalDate, amountK: Long, note: String) {
         repo.insertPillowOp(date, amountK, note)
+        noteEdited()
         reload()
     }
 
     fun updatePillowOp(op: PillowOp, date: LocalDate, amountK: Long, note: String) {
         repo.updatePillowOp(op.id, date, amountK, note)
+        noteEdited()
         reload()
     }
 
     fun deletePillowOp(id: Long) {
         repo.deletePillowOp(id)
+        noteEdited()
         reload()
     }
 
     fun addRecurring(articleId: Long, name: String, amountK: Long, period: RecurringPeriod, everyN: Long, startDate: LocalDate, note: String) {
         repo.insertRecurringRule(articleId, name, amountK, period, everyN, startDate, note)
+        noteEdited()
         reload()
     }
 
     fun updateRecurring(rule: RecurringRule, articleId: Long, name: String, amountK: Long, period: RecurringPeriod, everyN: Long, startDate: LocalDate, note: String) {
         repo.updateRecurringRule(rule.copy(articleId = articleId, name = name, amountK = amountK, period = period, everyN = everyN, startDate = startDate, note = note))
+        noteEdited()
         reload()
     }
 
     fun deleteRecurring(id: Long) {
         repo.deleteRecurringRule(id)
+        noteEdited()
         reload()
     }
 
@@ -269,7 +301,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     }
 
     fun backupNow() {
-        DatabaseOpener.backup(platform.currentDbPath(), platform.defaultBackupDir())
+        performBackup()
     }
 
     suspend fun importDatabase(bytes: ByteArray): Boolean {
@@ -279,12 +311,14 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         DatabaseOpener.backup(path, platform.defaultBackupDir())
         PlatformFiles.writeBytesAtomic(path, bytes)
         replaceRepo(platform.reopenDatabase())
+        noteEdited()
         return true
     }
 
     fun applyImport(items: List<Pair<ImportItem, ImportAction>>, replaceAll: Boolean): Triple<Int, Int, Int> {
         val result = ImportApply.apply(repo, items, replaceAll)
         reload()
+        noteEdited()
         return result
     }
 
