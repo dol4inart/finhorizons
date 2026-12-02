@@ -61,7 +61,7 @@ fun FinHorizonsApp(repoFactory: suspend (String?) -> CoreRepository, platform: P
             try {
                 val v = withContext(Dispatchers.Default) { AppViewModel(repoFactory(secret), platform) }
                 v.loadInitial()
-                v.unlocked = true
+                v.unlock()
                 vm = v
                 needPinBeforeLoad = false
             } catch (e: Exception) {
