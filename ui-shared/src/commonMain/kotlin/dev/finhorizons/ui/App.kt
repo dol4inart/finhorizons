@@ -67,7 +67,7 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
             FinHorizonsTheme(vm.settings.theme, vm.settings.dynamicColor) {
                 LockScreen(vm, Modifier.fillMaxSize())
             }
-            return@FinHorizonsApp
+            return@FinHorizonsTheme
         }
         LaunchedEffect(vm.settings.backupMode, vm.settings.backupEveryDays, vm.settings.backupAtTime) {
             if (vm.settings.backupMode == "scheduled" && platform.scheduledBackupSupported()) {

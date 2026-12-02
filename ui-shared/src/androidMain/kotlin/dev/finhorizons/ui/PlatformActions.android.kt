@@ -12,6 +12,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import dev.finhorizons.ui.backup.AndroidBackups
 import dev.finhorizons.ui.backup.BackupWorker
+import dev.finhorizons.ui.security.BiometricAuth
 import java.util.concurrent.TimeUnit
 import androidx.core.content.FileProvider
 import dev.finhorizons.core.db.AndroidDatabaseFactory
