@@ -26,7 +26,6 @@ kotlin {
             dependsOn(jvmSharedMain)
             dependencies {
                 implementation(libs.sqldelight.android.driver)
-                implementation(libs.androidx.sqlite)
             }
         }
         val desktopMain by getting {

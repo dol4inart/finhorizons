@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.repo.CoreRepository
-import dev.finhorizons.ui.AppLog
 import dev.finhorizons.ui.flow.FlowScreen
 import dev.finhorizons.ui.pillow.PillowScreen
 import dev.finhorizons.ui.settings.SettingsScreen
@@ -46,46 +45,16 @@ import dev.finhorizons.ui.summary.SummaryScreen
 import dev.finhorizons.ui.theme.FinHorizonsTheme
 import dev.finhorizons.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.CoroutineScope
-import dev.finhorizons.ui.security.PreLoadLockScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun FinHorizonsApp(repoFactory: suspend (String?) -> CoreRepository, platform: PlatformActions) {
+fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: PlatformActions) {
     var vm by remember { mutableStateOf<AppViewModel?>(null) }
-    var needPinBeforeLoad by remember { mutableStateOf(platform.isDbEncrypted()) }
-    var wrongPinBeforeLoad by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    fun trySecret(secret: String) {
-        scope.launch {
-            try {
-                val v = withContext(Dispatchers.Default) { AppViewModel(repoFactory(secret), platform) }
-                v.loadInitial()
-                v.unlock()
-                vm = v
-                needPinBeforeLoad = false
-            } catch (e: Exception) {
-                AppLog.add("db open with secret failed: $e")
-                wrongPinBeforeLoad = true
-            }
-        }
-    }
-    if (needPinBeforeLoad) {
-        FinHorizonsTheme("auto", true) {
-            PreLoadLockScreen(
-                wrong = wrongPinBeforeLoad,
-                hasMasterWrap = platform.hasMasterWrap(),
-                onPin = { secret -> trySecret(secret) },
-                onMaster = { secret -> trySecret(secret) },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        return
-    }
     if (vm == null) {
         LaunchedEffect(Unit) {
-            val v = withContext(Dispatchers.Default) { AppViewModel(repoFactory(null), platform) }
+            val v = withContext(Dispatchers.Default) { AppViewModel(repoFactory(), platform) }
             v.loadInitial()
             vm = v
         }

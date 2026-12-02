@@ -2,7 +2,6 @@ package dev.finhorizons.core.db
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import androidx.sqlite.db.SupportSQLiteOpenHelper
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import java.io.File
@@ -18,15 +17,10 @@ object AndroidDatabaseFactory {
         context: Context,
         name: String = DEFAULT_NAME,
         backupDir: String? = null,
-        helperFactory: SupportSQLiteOpenHelper.Factory? = null,
     ): Pair<AppDatabase, SqlDriver> {
-        if (helperFactory != null) {
-            val encryptedDriver = AndroidSqliteDriver(AppDatabase.Schema, context, name, helperFactory)
-            return AppDatabase(encryptedDriver) to encryptedDriver
-        }
         val path = context.getDatabasePath(name).absolutePath
         if (File(path).exists() && !isPlainFile(path)) {
-            throw IllegalStateException("database is encrypted: a key is required to open it")
+            throw IllegalStateException("database file is not a plain SQLite database (encrypted by an older build?)")
         }
         val version = readVersion(path)
         val driver: SqlDriver = when {
@@ -42,6 +36,7 @@ object AndroidDatabaseFactory {
         if (driver !is ReadOnlyDriver) DatabaseOpener.ensurePillowSeed(driver)
         return AppDatabase(driver) to driver
     }
+
 
     private fun isPlainFile(path: String): Boolean {
         if (!File(path).exists() || File(path).length() < 16L) return true

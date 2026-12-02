@@ -94,13 +94,9 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         if (platform.backupNow(settings.backupKeepCopies, settings.backupKeepDays)) dirty = false
     }
 
-    var dbEncrypted by mutableStateOf(false)
-        private set
-
     fun refreshSecurity() {
         securityPinSet = !repo.meta("security_pin_hash").isNullOrBlank()
         securityBiometric = repo.meta("security_biometric") == "1"
-        dbEncrypted = platform.dbEncrypted()
     }
 
     fun checkPin(pin: String): Boolean {
@@ -118,7 +114,6 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         val salt = PinHash.newSalt()
         repo.setMeta("security_pin_salt", salt)
         repo.setMeta("security_pin_hash", PinHash.hash(pin, salt))
-        if (platform.dbEncrypted()) platform.rekeyDb(pin)
         refreshSecurity()
         unlocked = true
     }
@@ -141,25 +136,8 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         val salt = PinHash.newSalt()
         repo.setMeta("security_master_salt", salt)
         repo.setMeta("security_master_hash", PinHash.hash(key, salt))
-        if (platform.dbEncrypted()) platform.rewrapMaster(key)
     }
 
-    fun setDbEncryption(enabled: Boolean, pin: String): Boolean {
-        val ok = try {
-            platform.setDbEncryption(enabled, pin)
-        } catch (e: Throwable) {
-            dev.finhorizons.ui.AppLog.add("setDbEncryption: platform threw: $e")
-            false
-        }
-        try {
-            replaceRepo(platform.reopenDatabase())
-        } catch (e: Throwable) {
-            dev.finhorizons.ui.AppLog.add("setDbEncryption: reopen failed: $e")
-        }
-        if (ok && enabled) setBiometricEnabled(false)
-        refreshSecurity()
-        return ok
-    }
 
     fun verifyMaster(key: String): Boolean {
         val salt = repo.meta("security_master_salt") ?: return false
@@ -171,7 +149,6 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         val salt = repo.meta("security_master_salt") ?: return false
         val hash = repo.meta("security_master_hash") ?: return false
         return if (PinHash.verify(key, salt, hash)) {
-            if (platform.dbEncrypted()) platform.clearPinWrap()
             clearPin()
             unlocked = true
             true
@@ -406,18 +383,15 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         performBackup()
     }
 
-    suspend fun importDatabase(bytes: ByteArray): String {
-        if (!DatabaseOpener.isSqliteFile(bytes.copyOfRange(0, minOf(100, bytes.size)))) {
-            return if (platform.importEncryptedDb(bytes)) "import_db_done" else "import_db_encrypted_bad"
-        }
+    suspend fun importDatabase(bytes: ByteArray): Boolean {
+        if (!DatabaseOpener.isSqliteFile(bytes.copyOfRange(0, minOf(100, bytes.size)))) return false
         val path = platform.currentDbPath()
         platform.closeDatabase()
         DatabaseOpener.backup(path, platform.defaultBackupDir())
         PlatformFiles.writeBytesAtomic(path, bytes)
         replaceRepo(platform.reopenDatabase())
-        platform.syncEncryptionState()
         noteEdited()
-        return "import_db_done"
+        return true
     }
 
     fun applyImport(items: List<Pair<ImportItem, ImportAction>>, replaceAll: Boolean): Triple<Int, Int, Int> {

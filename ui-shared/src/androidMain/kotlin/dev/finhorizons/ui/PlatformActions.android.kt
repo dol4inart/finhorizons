@@ -13,8 +13,6 @@ import androidx.work.WorkManager
 import dev.finhorizons.ui.backup.AndroidBackups
 import dev.finhorizons.ui.backup.BackupWorker
 import dev.finhorizons.ui.security.BiometricAuth
-import dev.finhorizons.ui.security.EncryptionManager
-import dev.finhorizons.ui.AppLog
 import java.util.concurrent.TimeUnit
 import androidx.core.content.FileProvider
 import dev.finhorizons.core.db.AndroidDatabaseFactory
@@ -67,35 +65,6 @@ actual class PlatformActions(
             }
         }
 
-    private var lastPassphrase: ByteArray? = null
-
-    private fun cipherFactory(rawKey: ByteArray): net.sqlcipher.database.SupportFactory {
-        net.sqlcipher.database.SQLiteDatabase.loadLibs(activity)
-        return net.sqlcipher.database.SupportFactory(EncryptionManager.hexKey(rawKey).toByteArray())
-    }
-
-    private fun resolveKey(secret: String?): ByteArray? {
-        if (secret == null) return null
-        val byPin = EncryptionManager.unwrapWithPin(activity, secret)
-        if (byPin != null) return byPin
-        return EncryptionManager.unwrapWithMaster(activity, secret)
-    }
-
-    fun initialRepo(secret: String? = null): CoreRepository {
-        val rawKey = resolveKey(secret)
-        if (EncryptionManager.isEncryptedFile(activity) && rawKey == null) {
-            AppLog.add("db: encrypted file, key unwrap failed (wrong secret?)")
-        }
-        val factory = rawKey?.let { cipherFactory(it) }
-        val (db, drv) = AndroidDatabaseFactory.createWithDriver(activity, dbName, backupDir, factory)
-        driver = drv
-        if (rawKey != null) lastPassphrase = rawKey
-        return CoreRepository(db)
-    }
-
-    actual suspend fun initialRepoAsync(passphrase: String?): CoreRepository =
-        withContext(Dispatchers.IO) { initialRepo(passphrase) }
-
     actual fun shareBytes(bytes: ByteArray, fileName: String, mimeType: String) {
         val file = File(activity.cacheDir, fileName)
         file.writeBytes(bytes)
@@ -125,23 +94,9 @@ actual class PlatformActions(
 
     actual fun reopenDatabase(): CoreRepository {
         driver?.close()
-        val pass = lastPassphrase
-        if (pass != null) {
-            try {
-                net.sqlcipher.database.SQLiteDatabase.loadLibs(activity)
-                val (db, drv) = AndroidDatabaseFactory.createWithDriver(
-                    activity,
-                    dbName,
-                    backupDir,
-                    cipherFactory(pass),
-                )
-                driver = drv
-                return CoreRepository(db)
-            } catch (e: Exception) {
-                lastPassphrase = null
-            }
-        }
-        return initialRepo()
+        val (db, drv) = AndroidDatabaseFactory.createWithDriver(activity, dbName, backupDir)
+        driver = drv
+        return CoreRepository(db)
     }
 
     actual fun chooseBackupFolder(onPicked: (String?) -> Unit) {
@@ -179,114 +134,4 @@ actual class PlatformActions(
         BiometricAuth.authenticate(activity, onResult)
     }
 
-    actual fun isDbEncrypted(): Boolean = EncryptionManager.isEncryptedFile(activity)
-
-    actual fun canEncryptDb(): Boolean = true
-
-    actual fun dbEncrypted(): Boolean = EncryptionManager.hasPinWrap(activity)
-
-    actual fun hasMasterWrap(): Boolean = EncryptionManager.hasMasterWrap(activity)
-
-    actual fun setDbEncryption(enabled: Boolean, pin: String): Boolean {
-        AppLog.add("setDbEncryption: enabled=$enabled")
-        driver?.close()
-        driver = null
-        return try {
-            val ok = if (enabled) {
-                val rawKey = dev.finhorizons.core.security.KeyVault.newKey()
-                val encrypted = EncryptionManager.encrypt(activity, rawKey)
-                if (encrypted) {
-                    EncryptionManager.wrapPin(activity, rawKey, pin)
-                    lastPassphrase = rawKey
-                }
-                encrypted
-            } else {
-                val rawKey = lastPassphrase ?: EncryptionManager.unwrapWithPin(activity, pin)
-                if (rawKey == null) {
-                    AppLog.add("setDbEncryption: cannot unwrap key")
-                    return false
-                }
-                val decrypted = EncryptionManager.decrypt(activity, rawKey)
-                if (decrypted) lastPassphrase = null
-                decrypted
-            }
-            AppLog.add("setDbEncryption: result=$ok")
-            ok
-        } catch (e: Throwable) {
-            AppLog.add("setDbEncryption: failed: $e")
-            false
-        }
-    }
-
-    actual fun rekeyDb(newPin: String) {
-        val rawKey = lastPassphrase ?: return
-        EncryptionManager.rewrapPin(activity, rawKey, newPin)
-    }
-
-    actual fun rewrapMaster(masterKey: String) {
-        val rawKey = lastPassphrase ?: return
-        EncryptionManager.wrapMaster(activity, rawKey, masterKey)
-    }
-
-    actual fun clearPinWrap() {
-        EncryptionManager.clearPinWrap(activity)
-    }
-
-    actual fun syncEncryptionState() {
-        EncryptionManager.syncEncryptionState(activity)
-    }
-
-    actual fun importEncryptedDb(bytes: ByteArray): Boolean {
-        val rawKey = lastPassphrase ?: run {
-            AppLog.add("importEncrypted: no session key, app db is not encrypted")
-            return false
-        }
-        val path = currentDbPath()
-        val old = File("$path.import-bak")
-        old.delete()
-        val current = File(path)
-        val hadCurrent = current.exists()
-        if (hadCurrent) current.copyTo(old, overwrite = true)
-        val tmp = File("$path.import-tmp")
-        tmp.writeBytes(bytes)
-        var ok = false
-        try {
-            driver?.close()
-            driver = null
-            if (!EncryptionManager.verifyCipherOpen(activity, tmp.name, rawKey)) {
-                AppLog.add("importEncrypted: backup does not open with the current key")
-            } else {
-                listOf("$path-journal", "$path-wal", "$path-shm").forEach { File(it).delete() }
-                if (hadCurrent) current.delete()
-                if (tmp.renameTo(File(path))) {
-                    val (db, drv) = AndroidDatabaseFactory.createWithDriver(activity, dbName, backupDir, cipherFactory(rawKey))
-                    driver = drv
-                    ok = true
-                    AppLog.add("importEncrypted: done")
-                }
-            }
-        } catch (e: Throwable) {
-            AppLog.add("importEncrypted: failed: $e")
-        } finally {
-            if (!ok) {
-                try {
-                    driver?.close()
-                } catch (e: Throwable) {
-                }
-                driver = null
-                tmp.delete()
-                listOf("$path-journal", "$path-wal", "$path-shm").forEach { File(it).delete() }
-                if (File(path).exists()) File(path).delete()
-                if (hadCurrent) old.renameTo(File(path))
-                try {
-                    reopenDatabase()
-                } catch (e: Throwable) {
-                    AppLog.add("importEncrypted: restore reopen failed: $e")
-                }
-            } else {
-                old.delete()
-            }
-        }
-        return ok
-    }
 }

@@ -123,8 +123,8 @@ fun SettingsScreen(
                         scope.launch {
                             val picked = vm.platform.pickBytes("*/*")
                             if (picked != null) {
-                                val msgKey = vm.importDatabase(picked.second)
-                                snackbarHostState.showSnackbar(Strings.t(msgKey))
+                                val ok = vm.importDatabase(picked.second)
+                                snackbarHostState.showSnackbar(Strings.t(if (ok) "import_db_done" else "import_db_bad"))
                             }
                         }
                     },
