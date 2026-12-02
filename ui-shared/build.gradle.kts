@@ -31,6 +31,7 @@ kotlin {
             implementation(libs.androidx.biometric)
             implementation(libs.androidx.fragment.ktx)
             implementation(libs.sqlcipher.android)
+            implementation(libs.androidx.sqlite)
         }
     }
 }
