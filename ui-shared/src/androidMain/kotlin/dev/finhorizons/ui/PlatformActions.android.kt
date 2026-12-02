@@ -77,6 +77,14 @@ actual class PlatformActions(
         activity.startActivity(Intent.createChooser(intent, fileName))
     }
 
+    fun initialRepo(): CoreRepository {
+        val (db, drv) = AndroidDatabaseFactory.createWithDriver(activity, dbName, backupDir)
+        driver = drv
+        return CoreRepository(db)
+    }
+
+    actual suspend fun initialRepoAsync(): CoreRepository = withContext(Dispatchers.IO) { initialRepo() }
+
     actual suspend fun pickBytes(mimeType: String): Pair<String, ByteArray>? =
         suspendCancellableCoroutine { cont ->
             pending = cont
