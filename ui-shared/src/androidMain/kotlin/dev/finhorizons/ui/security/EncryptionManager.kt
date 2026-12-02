@@ -3,6 +3,7 @@ package dev.finhorizons.ui.security
 import android.content.Context
 import app.cash.sqldelight.db.QueryResult
 import dev.finhorizons.core.db.AndroidDatabaseFactory
+import dev.finhorizons.core.db.AppDatabase
 import dev.finhorizons.core.db.DatabaseOpener
 import dev.finhorizons.core.security.KeyVault
 import dev.finhorizons.ui.AppLog
@@ -118,6 +119,7 @@ object EncryptionManager {
             AppLog.add("encrypt: plain opened, attaching target")
             db.rawExecSQL("ATTACH DATABASE '${sqlLiteral(tmp)}' AS enc KEY '${sqlLiteral(hexKey(rawKey))}'")
             db.rawExecSQL("SELECT sqlcipher_export('enc')")
+            db.rawExecSQL("PRAGMA enc.user_version = ${AppDatabase.Schema.version}")
             db.rawExecSQL("DETACH DATABASE enc")
             db.close()
             val tmpName = File(tmp).name
@@ -166,6 +168,7 @@ object EncryptionManager {
             AppLog.add("decrypt: opened, attaching plain target")
             db.rawExecSQL("ATTACH DATABASE '${sqlLiteral(tmp)}' AS plain KEY ''")
             db.rawExecSQL("SELECT sqlcipher_export('plain')")
+            db.rawExecSQL("PRAGMA plain.user_version = ${AppDatabase.Schema.version}")
             db.rawExecSQL("DETACH DATABASE plain")
             db.close()
             val tmpName = File(tmp).name
