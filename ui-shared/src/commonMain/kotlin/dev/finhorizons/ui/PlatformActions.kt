@@ -27,4 +27,5 @@ expect class PlatformActions {
     fun rewrapMaster(masterKey: String)
     fun clearPinWrap()
     fun syncEncryptionState()
+    fun importEncryptedDb(bytes: ByteArray): Boolean
 }

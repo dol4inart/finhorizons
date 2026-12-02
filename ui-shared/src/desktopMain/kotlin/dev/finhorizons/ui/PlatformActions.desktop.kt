@@ -118,4 +118,6 @@ actual class PlatformActions(
     actual fun clearPinWrap() {}
 
     actual fun syncEncryptionState() {}
+
+    actual fun importEncryptedDb(bytes: ByteArray): Boolean = false
 }

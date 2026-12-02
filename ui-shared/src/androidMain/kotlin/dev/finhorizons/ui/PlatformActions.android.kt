@@ -235,4 +235,58 @@ actual class PlatformActions(
     actual fun syncEncryptionState() {
         EncryptionManager.syncEncryptionState(activity)
     }
+
+    actual fun importEncryptedDb(bytes: ByteArray): Boolean {
+        val rawKey = lastPassphrase ?: run {
+            AppLog.add("importEncrypted: no session key, app db is not encrypted")
+            return false
+        }
+        val path = currentDbPath()
+        val old = File("$path.import-bak")
+        old.delete()
+        val current = File(path)
+        val hadCurrent = current.exists()
+        if (hadCurrent) current.copyTo(old, overwrite = true)
+        val tmp = File("$path.import-tmp")
+        tmp.writeBytes(bytes)
+        var ok = false
+        try {
+            driver?.close()
+            driver = null
+            if (!EncryptionManager.verifyCipherOpen(activity, tmp.name, rawKey)) {
+                AppLog.add("importEncrypted: backup does not open with the current key")
+            } else {
+                listOf("$path-journal", "$path-wal", "$path-shm").forEach { File(it).delete() }
+                if (hadCurrent) current.delete()
+                if (tmp.renameTo(File(path))) {
+                    val (db, drv) = AndroidDatabaseFactory.createWithDriver(activity, dbName, backupDir, cipherFactory(rawKey))
+                    driver = drv
+                    ok = true
+                    AppLog.add("importEncrypted: done")
+                }
+            }
+        } catch (e: Throwable) {
+            AppLog.add("importEncrypted: failed: $e")
+        } finally {
+            if (!ok) {
+                try {
+                    driver?.close()
+                } catch (e: Throwable) {
+                }
+                driver = null
+                tmp.delete()
+                listOf("$path-journal", "$path-wal", "$path-shm").forEach { File(it).delete() }
+                if (File(path).exists()) File(path).delete()
+                if (hadCurrent) old.renameTo(File(path))
+                try {
+                    reopenDatabase()
+                } catch (e: Throwable) {
+                    AppLog.add("importEncrypted: restore reopen failed: $e")
+                }
+            } else {
+                old.delete()
+            }
+        }
+        return ok
+    }
 }

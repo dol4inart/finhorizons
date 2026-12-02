@@ -63,7 +63,7 @@ object EncryptionManager {
 
     fun hexKey(rawKey: ByteArray): String = rawKey.joinToString("") { "%02x".format(it) }
 
-    private fun verifyCipherOpen(context: Context, name: String, rawKey: ByteArray): Boolean {
+    fun verifyCipherOpen(context: Context, name: String, rawKey: ByteArray): Boolean {
         return try {
             SQLiteDatabase.loadLibs(context)
             val (_, driver) = AndroidDatabaseFactory.createWithDriver(

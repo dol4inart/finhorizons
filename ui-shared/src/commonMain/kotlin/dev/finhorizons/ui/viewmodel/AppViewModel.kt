@@ -406,8 +406,10 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         performBackup()
     }
 
-    suspend fun importDatabase(bytes: ByteArray): Boolean {
-        if (!DatabaseOpener.isSqliteFile(bytes.copyOfRange(0, minOf(100, bytes.size)))) return false
+    suspend fun importDatabase(bytes: ByteArray): String {
+        if (!DatabaseOpener.isSqliteFile(bytes.copyOfRange(0, minOf(100, bytes.size)))) {
+            return if (platform.importEncryptedDb(bytes)) "import_db_done" else "import_db_encrypted_bad"
+        }
         val path = platform.currentDbPath()
         platform.closeDatabase()
         DatabaseOpener.backup(path, platform.defaultBackupDir())
@@ -415,7 +417,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         replaceRepo(platform.reopenDatabase())
         platform.syncEncryptionState()
         noteEdited()
-        return true
+        return "import_db_done"
     }
 
     fun applyImport(items: List<Pair<ImportItem, ImportAction>>, replaceAll: Boolean): Triple<Int, Int, Int> {
