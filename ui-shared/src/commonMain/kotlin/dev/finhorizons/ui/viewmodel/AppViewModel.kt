@@ -156,6 +156,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         } catch (e: Throwable) {
             dev.finhorizons.ui.AppLog.add("setDbEncryption: reopen failed: $e")
         }
+        if (ok && enabled) setBiometricEnabled(false)
         refreshSecurity()
         return ok
     }

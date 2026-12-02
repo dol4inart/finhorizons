@@ -1,7 +1,10 @@
 package dev.finhorizons.ui.security
 
 import android.content.Context
+import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import dev.finhorizons.core.db.AndroidDatabaseFactory
+import dev.finhorizons.core.db.AppDatabase
 import dev.finhorizons.core.db.DatabaseOpener
 import dev.finhorizons.core.security.KeyVault
 import dev.finhorizons.ui.AppLog
@@ -53,6 +56,43 @@ object EncryptionManager {
 
     private fun sqlLiteral(s: String): String = s.replace("'", "''")
 
+    private fun verifyCipherOpen(context: Context, name: String, rawKey: ByteArray): Boolean {
+        return try {
+            SQLiteDatabase.loadLibs(context)
+            val driver = AndroidSqliteDriver(AppDatabase.Schema, context, name, net.sqlcipher.database.SupportFactory(rawKey.copyOf()))
+            val version = driver.executeQuery(
+                null,
+                "PRAGMA user_version",
+                { cursor -> QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L) },
+                0,
+            ).value
+            driver.close()
+            AppLog.add("verify: cipher open ok, user_version=$version")
+            true
+        } catch (e: Throwable) {
+            AppLog.add("verify: cipher open FAILED: $e")
+            false
+        }
+    }
+
+    private fun verifyPlainOpen(context: Context, name: String): Boolean {
+        return try {
+            val driver = AndroidSqliteDriver(AppDatabase.Schema, context, name)
+            val version = driver.executeQuery(
+                null,
+                "PRAGMA user_version",
+                { cursor -> QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L) },
+                0,
+            ).value
+            driver.close()
+            AppLog.add("verify: plain open ok, user_version=$version")
+            true
+        } catch (e: Throwable) {
+            AppLog.add("verify: plain open FAILED: $e")
+            false
+        }
+    }
+
     private fun cleanSideFiles(path: String) {
         listOf("$path-journal", "$path-wal", "$path-shm").forEach { File(it).delete() }
     }
@@ -75,6 +115,12 @@ object EncryptionManager {
             db.rawExecSQL("SELECT sqlcipher_export('enc')")
             db.rawExecSQL("DETACH DATABASE enc")
             db.close()
+            val tmpName = File(tmp).name
+            if (!verifyCipherOpen(context, tmpName, rawKey)) {
+                AppLog.add("encrypt: verification failed, plain db untouched")
+                File(tmp).delete()
+                return false
+            }
             cleanSideFiles(path)
             File(path).delete()
             if (!File(tmp).renameTo(File(path))) {
@@ -117,6 +163,12 @@ object EncryptionManager {
             db.rawExecSQL("SELECT sqlcipher_export('plain')")
             db.rawExecSQL("DETACH DATABASE plain")
             db.close()
+            val tmpName = File(tmp).name
+            if (!verifyPlainOpen(context, tmpName)) {
+                AppLog.add("decrypt: verification failed, encrypted db untouched")
+                File(tmp).delete()
+                return false
+            }
             cleanSideFiles(path)
             File(path).delete()
             if (!File(tmp).renameTo(File(path))) {

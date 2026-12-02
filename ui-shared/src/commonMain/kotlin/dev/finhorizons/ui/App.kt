@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.repo.CoreRepository
+import dev.finhorizons.ui.AppLog
 import dev.finhorizons.ui.flow.FlowScreen
 import dev.finhorizons.ui.pillow.PillowScreen
 import dev.finhorizons.ui.settings.SettingsScreen
@@ -65,6 +66,7 @@ fun FinHorizonsApp(repoFactory: suspend (String?) -> CoreRepository, platform: P
                 vm = v
                 needPinBeforeLoad = false
             } catch (e: Exception) {
+                AppLog.add("db open with secret failed: $e")
                 wrongPinBeforeLoad = true
             }
         }
