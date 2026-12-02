@@ -64,7 +64,7 @@ object EncryptionManager {
         val tmp = "$path.enc-tmp"
         File(tmp).delete()
         val db = try {
-            SQLiteDatabase.openDatabase(path, "", null, SQLiteDatabase.OPEN_READWRITE)
+            SQLiteDatabase.openDatabase(path, "", null, SQLiteDatabase.CREATE_IF_NECESSARY)
         } catch (e: Throwable) {
             AppLog.add("encrypt: open plain failed: $e")
             return false
@@ -105,7 +105,7 @@ object EncryptionManager {
                 path,
                 rawKey.joinToString("") { "%02x".format(it) },
                 null,
-                SQLiteDatabase.OPEN_READWRITE,
+                SQLiteDatabase.CREATE_IF_NECESSARY,
             )
         } catch (e: Throwable) {
             AppLog.add("decrypt: open encrypted failed: $e")
