@@ -708,3 +708,37 @@ private fun MasterKeyDialog(vm: AppViewModel, onDismiss: () -> Unit, onResult: (
         dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
     )
 }
+
+@Composable
+private fun EncryptionPinDialog(vm: AppViewModel, onDismiss: () -> Unit, onResult: (Boolean) -> Unit) {
+    var pin by remember { mutableStateOf("") }
+    var failed by remember { mutableStateOf(false) }
+    FhAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.t(if (vm.dbEncrypted) "encryption_off" else "encryption_on")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(Strings.t("encryption_hint"), style = MaterialTheme.typography.bodySmall)
+                SecretTextField(
+                    pin,
+                    { pin = it; failed = false },
+                    Strings.t("encryption_enter_pin"),
+                    numeric = true,
+                    isError = failed,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (pin.length == 4 && vm.checkPin(pin)) {
+                    val ok = vm.setDbEncryption(!vm.dbEncrypted, pin)
+                    onDismiss()
+                    onResult(ok)
+                } else {
+                    failed = true
+                }
+            }) { Text(Strings.t("save")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
+    )
+}
