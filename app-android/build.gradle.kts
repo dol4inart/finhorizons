@@ -38,6 +38,10 @@ android {
         versionName = "0.1.0"
     }
     buildTypes {
+        debug {
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = "-beta"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

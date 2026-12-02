@@ -53,7 +53,7 @@ actual class PlatformActions(
     actual fun shareBytes(bytes: ByteArray, fileName: String, mimeType: String) {
         val file = File(activity.cacheDir, fileName)
         file.writeBytes(bytes)
-        val uri = FileProvider.getUriForFile(activity, "dev.finhorizons.fileprovider", file)
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
