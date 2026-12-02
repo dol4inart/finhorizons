@@ -71,7 +71,7 @@ actual class PlatformActions(
 
     private fun cipherFactory(rawKey: ByteArray): net.sqlcipher.database.SupportFactory {
         net.sqlcipher.database.SQLiteDatabase.loadLibs(activity)
-        return net.sqlcipher.database.SupportFactory(rawKey.copyOf())
+        return net.sqlcipher.database.SupportFactory(EncryptionManager.hexKey(rawKey).toByteArray())
     }
 
     private fun resolveKey(secret: String?): ByteArray? {

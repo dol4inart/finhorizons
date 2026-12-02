@@ -54,6 +54,8 @@ object EncryptionManager {
 
     private fun sqlLiteral(s: String): String = s.replace("'", "''")
 
+    fun hexKey(rawKey: ByteArray): String = rawKey.joinToString("") { "%02x".format(it) }
+
     private fun verifyCipherOpen(context: Context, name: String, rawKey: ByteArray): Boolean {
         return try {
             SQLiteDatabase.loadLibs(context)
@@ -61,7 +63,7 @@ object EncryptionManager {
                 context,
                 name,
                 null,
-                net.sqlcipher.database.SupportFactory(rawKey.copyOf()),
+                net.sqlcipher.database.SupportFactory(hexKey(rawKey).toByteArray()),
             )
             val version = driver.executeQuery(
                 null,
@@ -114,7 +116,7 @@ object EncryptionManager {
         }
         return try {
             AppLog.add("encrypt: plain opened, attaching target")
-            db.rawExecSQL("ATTACH DATABASE '${sqlLiteral(tmp)}' AS enc KEY \"x'${rawKey.joinToString("") { "%02x".format(it) }}\"")
+            db.rawExecSQL("ATTACH DATABASE '${sqlLiteral(tmp)}' AS enc KEY '${sqlLiteral(hexKey(rawKey))}'")
             db.rawExecSQL("SELECT sqlcipher_export('enc')")
             db.rawExecSQL("DETACH DATABASE enc")
             db.close()
@@ -152,7 +154,7 @@ object EncryptionManager {
         val db = try {
             SQLiteDatabase.openDatabase(
                 path,
-                rawKey.joinToString("") { "%02x".format(it) },
+                hexKey(rawKey),
                 null,
                 SQLiteDatabase.CREATE_IF_NECESSARY,
             )
