@@ -23,6 +23,7 @@ import dev.finhorizons.core.model.RecurringPeriod
 import dev.finhorizons.core.model.RecurringRule
 import dev.finhorizons.core.model.Settings
 import dev.finhorizons.core.repo.CoreRepository
+import dev.finhorizons.core.security.PinHash
 import dev.finhorizons.ui.PlatformActions
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
@@ -67,6 +68,12 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         private set
     var dirty by mutableStateOf(false)
         private set
+    var securityPinSet by mutableStateOf(false)
+        private set
+    var securityBiometric by mutableStateOf(false)
+        private set
+    var unlocked by mutableStateOf(false)
+        private set
 
     init {
         settings = repo.settings()
@@ -85,6 +92,70 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     private fun performBackup() {
         if (platform.backupNow(settings.backupKeepCopies, settings.backupKeepDays)) dirty = false
+    }
+
+    fun refreshSecurity() {
+        securityPinSet = !repo.meta("security_pin_hash").isNullOrBlank()
+        securityBiometric = repo.meta("security_biometric") == "1"
+    }
+
+    fun checkPin(pin: String): Boolean {
+        val salt = repo.meta("security_pin_salt") ?: return false
+        val hash = repo.meta("security_pin_hash") ?: return false
+        return if (PinHash.verify(pin, salt, hash)) {
+            unlocked = true
+            true
+        } else {
+            false
+        }
+    }
+
+    fun setPin(pin: String) {
+        val salt = PinHash.newSalt()
+        repo.setMeta("security_pin_salt", salt)
+        repo.setMeta("security_pin_hash", PinHash.hash(pin, salt))
+        refreshSecurity()
+        unlocked = true
+    }
+
+    fun clearPin() {
+        repo.setMeta("security_pin_salt", "")
+        repo.setMeta("security_pin_hash", "")
+        repo.setMeta("security_biometric", "0")
+        refreshSecurity()
+    }
+
+    fun setBiometricEnabled(enabled: Boolean) {
+        repo.setMeta("security_biometric", if (enabled) "1" else "0")
+        refreshSecurity()
+    }
+
+    fun hasMasterKey(): Boolean = !repo.meta("security_master_hash").isNullOrBlank()
+
+    fun setMasterKey(key: String) {
+        val salt = PinHash.newSalt()
+        repo.setMeta("security_master_salt", salt)
+        repo.setMeta("security_master_hash", PinHash.hash(key, salt))
+    }
+
+    fun unlockWithMaster(key: String): Boolean {
+        val salt = repo.meta("security_master_salt") ?: return false
+        val hash = repo.meta("security_master_hash") ?: return false
+        return if (PinHash.verify(key, salt, hash)) {
+            clearPin()
+            unlocked = true
+            true
+        } else {
+            false
+        }
+    }
+
+    fun lockNow() {
+        unlocked = false
+    }
+
+    fun unlock() {
+        unlocked = true
     }
 
     suspend fun loadInitial(minSplashMillis: Long = 0L) {
@@ -119,6 +190,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         }
         articleEntryCounts = repo.articleEntryCounts()
         proposals = computeProposals()
+        refreshSecurity()
     }
 
     fun replaceRepo(newRepo: CoreRepository) {

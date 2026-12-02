@@ -72,6 +72,8 @@ fun SettingsSubPage(
     var editRule by remember { mutableStateOf<RecurringRule?>(null) }
     var showLogs by remember { mutableStateOf(false) }
     var versionTaps by remember { mutableStateOf(0) }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var showMasterDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier.fillMaxSize(),
@@ -153,6 +155,52 @@ fun SettingsSubPage(
                             onClick = { Strings.lang = "en" },
                             trailing = { RadioButton(selected = Strings.lang == "en", onClick = { Strings.lang = "en" }) },
                         )
+                    }
+                }
+            }
+            "security" -> {
+                item { FhSectionHeader(Strings.t("security")) }
+                item {
+                    FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        FhSettingsRow(
+                            headline = Strings.t("security_pin"),
+                            supporting = if (vm.securityPinSet) Strings.t("security_pin_change") else Strings.t("security_pin_on"),
+                            onClick = { showPinDialog = true },
+                            trailing = { FhChevron() },
+                        )
+                        if (vm.securityPinSet) {
+                            FhDivider()
+                            FhSettingsRow(
+                                headline = Strings.t("security_pin_off"),
+                                onClick = {
+                                    vm.clearPin()
+                                    scope.launch { snackbarHostState.showSnackbar("OK") }
+                                },
+                                trailing = { FhChevron() },
+                            )
+                        }
+                        if (vm.securityPinSet && vm.platform.biometricAvailable()) {
+                            FhDivider()
+                            FhSettingsRow(
+                                headline = Strings.t("security_biometric"),
+                                trailing = { Switch(checked = vm.securityBiometric, onCheckedChange = { vm.setBiometricEnabled(it) }) },
+                            )
+                        }
+                        FhDivider()
+                        FhSettingsRow(
+                            headline = Strings.t("security_master"),
+                            supporting = Strings.t("security_master_hint"),
+                            onClick = { showMasterDialog = true },
+                            trailing = { FhChevron() },
+                        )
+                    }
+                }
+                item {
+                    if (showPinDialog) {
+                        PinDialog(vm, onDismiss = { showPinDialog = false })
+                    }
+                    if (showMasterDialog) {
+                        MasterKeyDialog(vm, onDismiss = { showMasterDialog = false })
                     }
                 }
             }
@@ -523,6 +571,74 @@ private fun RuleDialog(vm: AppViewModel, rule: RecurringRule?, onDismiss: () -> 
                 if (rule == null) vm.addRecurring(a.id, name.ifBlank { a.name }, parsedAmount, period, parsedN, d, note)
                 else vm.updateRecurring(rule, a.id, name.ifBlank { a.name }, parsedAmount, period, parsedN, d, note)
                 onDismiss()
+            }) { Text(Strings.t("save")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
+    )
+}
+
+@Composable
+private fun PinDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    var first by remember { mutableStateOf("") }
+    var current by remember { mutableStateOf("") }
+    var confirmStage by remember { mutableStateOf(false) }
+    var wrong by remember { mutableStateOf(false) }
+    FhAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.t("security_pin")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    current,
+                    { current = it; wrong = false },
+                    label = { Text(Strings.t(if (confirmStage) "security_pin_confirm" else "security_pin_new")) },
+                    singleLine = true,
+                    isError = wrong,
+                )
+                if (wrong) Text(Strings.t("security_pin_wrong"), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (!confirmStage) {
+                    first = current
+                    current = ""
+                    confirmStage = true
+                } else {
+                    if (current == first && current.length == 4) {
+                        vm.setPin(current)
+                        onDismiss()
+                    } else {
+                        wrong = true
+                        first = ""
+                        current = ""
+                        confirmStage = false
+                    }
+                }
+            }) { Text(Strings.t("save")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
+    )
+}
+
+@Composable
+private fun MasterKeyDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    var key by remember { mutableStateOf("") }
+    FhAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.t("security_master")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(Strings.t("security_master_hint"), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(key, { key = it }, label = { Text(Strings.t("lock_master_key")) }, singleLine = true)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (key.isNotBlank()) {
+                    vm.setMasterKey(key)
+                    onDismiss()
+                }
             }) { Text(Strings.t("save")) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },

@@ -16,4 +16,6 @@ expect class PlatformActions {
     fun scheduledBackupSupported(): Boolean
     fun scheduleBackups(everyDays: Int, atTime: String)
     fun cancelScheduledBackups()
+    fun biometricAvailable(): Boolean
+    fun authenticateBiometric(onResult: (Boolean) -> Unit)
 }

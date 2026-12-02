@@ -37,6 +37,7 @@ import dev.finhorizons.core.repo.CoreRepository
 import dev.finhorizons.ui.flow.FlowScreen
 import dev.finhorizons.ui.pillow.PillowScreen
 import dev.finhorizons.ui.settings.SettingsScreen
+import dev.finhorizons.ui.security.LockScreen
 import dev.finhorizons.ui.settings.SettingsSubPage
 import dev.finhorizons.ui.splash.SplashScreen
 import dev.finhorizons.ui.strings.Strings
@@ -62,6 +63,12 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
             return@FinHorizonsTheme
         }
         val vm = currentVm
+        if (vm.securityPinSet && !vm.unlocked) {
+            FinHorizonsTheme(vm.settings.theme, vm.settings.dynamicColor) {
+                LockScreen(vm, Modifier.fillMaxSize())
+            }
+            return@FinHorizonsApp
+        }
         LaunchedEffect(vm.settings.backupMode, vm.settings.backupEveryDays, vm.settings.backupAtTime) {
             if (vm.settings.backupMode == "scheduled" && platform.scheduledBackupSupported()) {
                 platform.scheduleBackups(vm.settings.backupEveryDays, vm.settings.backupAtTime)
@@ -70,7 +77,10 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
             }
         }
         DisposableEffect(vm) {
-            UiBackState.onExit = { vm.onAppExit() }
+            UiBackState.onExit = {
+                vm.onAppExit()
+                if (vm.securityPinSet) vm.lockNow()
+            }
             onDispose { }
         }
         val snackbarHostState = remember { SnackbarHostState() }
@@ -83,6 +93,7 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
         }
         val title = when (settingsPage) {
             "appearance" -> Strings.t("section_theme")
+            "security" -> Strings.t("security")
             "backups" -> Strings.t("backups")
             "import_master" -> Strings.t("import_master")
             "flow" -> Strings.t("section_flow_appearance")

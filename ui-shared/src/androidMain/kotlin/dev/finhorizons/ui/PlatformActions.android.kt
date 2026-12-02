@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -26,7 +26,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
 actual class PlatformActions(
-    private val activity: ComponentActivity,
+    private val activity: FragmentActivity,
     private val dbName: String,
     private val backupDir: String,
 ) {
@@ -132,5 +132,12 @@ actual class PlatformActions(
 
     actual fun cancelScheduledBackups() {
         WorkManager.getInstance(activity).cancelUniqueWork("finhorizons-backup")
+    }
+
+    actual fun biometricAvailable(): Boolean =
+        BiometricAuth.available(activity)
+
+    actual fun authenticateBiometric(onResult: (Boolean) -> Unit) {
+        BiometricAuth.authenticate(activity, onResult)
     }
 }

@@ -96,4 +96,8 @@ actual class PlatformActions(
     actual fun scheduleBackups(everyDays: Int, atTime: String) {}
 
     actual fun cancelScheduledBackups() {}
+
+    actual fun biometricAvailable(): Boolean = false
+
+    actual fun authenticateBiometric(onResult: (Boolean) -> Unit) = onResult(false)
 }

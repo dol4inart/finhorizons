@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Share
@@ -80,6 +81,8 @@ fun SettingsScreen(
         item { NavCard(Strings.t("language"), Icons.Default.Language) { onNavigate("language") } }
         item { FhSectionHeader(Strings.t("articles")) }
         item { NavCard(Strings.t("articles"), Icons.Default.Article) { onNavigate("articles") } }
+        item { FhSectionHeader(Strings.t("security")) }
+        item { NavCard(Strings.t("security"), Icons.Default.Lock) { onNavigate("security") } }
         item { FhSectionHeader(Strings.t("backups")) }
         item { NavCard(Strings.t("backups"), Icons.Default.Save) { onNavigate("backups") } }
         item { FhSectionHeader(Strings.t("export")) }
