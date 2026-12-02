@@ -116,4 +116,6 @@ actual class PlatformActions(
     actual fun rewrapMaster(masterKey: String) {}
 
     actual fun clearPinWrap() {}
+
+    actual fun syncEncryptionState() {}
 }

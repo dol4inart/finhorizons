@@ -26,4 +26,5 @@ expect class PlatformActions {
     fun rekeyDb(newPin: String)
     fun rewrapMaster(masterKey: String)
     fun clearPinWrap()
+    fun syncEncryptionState()
 }

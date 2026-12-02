@@ -83,10 +83,12 @@ fun FinHorizonsApp(repoFactory: suspend (String?) -> CoreRepository, platform: P
         }
         return
     }
-    LaunchedEffect(Unit) {
-        val v = withContext(Dispatchers.Default) { AppViewModel(repoFactory(null), platform) }
-        v.loadInitial()
-        vm = v
+    if (vm == null) {
+        LaunchedEffect(Unit) {
+            val v = withContext(Dispatchers.Default) { AppViewModel(repoFactory(null), platform) }
+            v.loadInitial()
+            vm = v
+        }
     }
     val currentVm = vm
     FinHorizonsTheme(currentVm?.settings?.theme ?: "auto", currentVm?.settings?.dynamicColor ?: true) {

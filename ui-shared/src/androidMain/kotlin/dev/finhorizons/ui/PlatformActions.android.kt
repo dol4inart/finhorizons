@@ -231,4 +231,8 @@ actual class PlatformActions(
     actual fun clearPinWrap() {
         EncryptionManager.clearPinWrap(activity)
     }
+
+    actual fun syncEncryptionState() {
+        EncryptionManager.syncEncryptionState(activity)
+    }
 }

@@ -413,6 +413,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         DatabaseOpener.backup(path, platform.defaultBackupDir())
         PlatformFiles.writeBytesAtomic(path, bytes)
         replaceRepo(platform.reopenDatabase())
+        platform.syncEncryptionState()
         noteEdited()
         return true
     }

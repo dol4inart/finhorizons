@@ -45,6 +45,12 @@ object EncryptionManager {
         prefs(context).edit().remove(KEY_WRAP_PIN).apply()
     }
 
+    fun syncEncryptionState(context: Context) {
+        if (!isEncryptedFile(context)) {
+            prefs(context).edit().remove(KEY_WRAP_PIN).remove(KEY_WRAP_MASTER).apply()
+        }
+    }
+
     fun unwrapWithPin(context: Context, pin: String): ByteArray? =
         prefs(context).getString(KEY_WRAP_PIN, null)?.let { KeyVault.unwrap(it, pin) }
 
