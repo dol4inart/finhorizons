@@ -28,7 +28,6 @@ object AndroidDatabaseFactory {
         if (File(path).exists() && !isPlainFile(path)) {
             throw IllegalStateException("database is encrypted: a key is required to open it")
         }
-        val path = context.getDatabasePath(name).absolutePath
         val version = readVersion(path)
         val driver: SqlDriver = when {
             version > AppDatabase.Schema.version ->
