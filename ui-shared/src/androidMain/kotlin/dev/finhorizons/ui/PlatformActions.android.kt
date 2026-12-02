@@ -14,6 +14,7 @@ import dev.finhorizons.ui.backup.AndroidBackups
 import dev.finhorizons.ui.backup.BackupWorker
 import dev.finhorizons.ui.security.BiometricAuth
 import dev.finhorizons.ui.security.EncryptionManager
+import dev.finhorizons.ui.AppLog
 import java.util.concurrent.TimeUnit
 import androidx.core.content.FileProvider
 import dev.finhorizons.core.db.AndroidDatabaseFactory
@@ -82,6 +83,9 @@ actual class PlatformActions(
 
     fun initialRepo(secret: String? = null): CoreRepository {
         val rawKey = resolveKey(secret)
+        if (EncryptionManager.isEncryptedFile(activity) && rawKey == null) {
+            AppLog.add("db: encrypted file, key unwrap failed (wrong secret?)")
+        }
         val factory = rawKey?.let { cipherFactory(it) }
         val (db, drv) = AndroidDatabaseFactory.createWithDriver(activity, dbName, backupDir, factory)
         driver = drv
@@ -184,24 +188,34 @@ actual class PlatformActions(
     actual fun hasMasterWrap(): Boolean = EncryptionManager.hasMasterWrap(activity)
 
     actual fun setDbEncryption(enabled: Boolean, pin: String): Boolean {
+        AppLog.add("setDbEncryption: enabled=$enabled")
         driver?.close()
         driver = null
-        val ok = if (enabled) {
-            val rawKey = dev.finhorizons.core.security.KeyVault.newKey()
-            val encrypted = EncryptionManager.encrypt(activity, rawKey)
-            if (encrypted) {
-                EncryptionManager.wrapPin(activity, rawKey, pin)
-                lastPassphrase = rawKey
+        return try {
+            val ok = if (enabled) {
+                val rawKey = dev.finhorizons.core.security.KeyVault.newKey()
+                val encrypted = EncryptionManager.encrypt(activity, rawKey)
+                if (encrypted) {
+                    EncryptionManager.wrapPin(activity, rawKey, pin)
+                    lastPassphrase = rawKey
+                }
+                encrypted
+            } else {
+                val rawKey = lastPassphrase ?: EncryptionManager.unwrapWithPin(activity, pin)
+                if (rawKey == null) {
+                    AppLog.add("setDbEncryption: cannot unwrap key")
+                    return false
+                }
+                val decrypted = EncryptionManager.decrypt(activity, rawKey)
+                if (decrypted) lastPassphrase = null
+                decrypted
             }
-            encrypted
-        } else {
-            val rawKey = lastPassphrase ?: EncryptionManager.unwrapWithPin(activity, pin)
-            if (rawKey == null) return false
-            val decrypted = EncryptionManager.decrypt(activity, rawKey)
-            if (decrypted) lastPassphrase = null
-            decrypted
+            AppLog.add("setDbEncryption: result=$ok")
+            ok
+        } catch (e: Throwable) {
+            AppLog.add("setDbEncryption: failed: $e")
+            false
         }
-        return ok
     }
 
     actual fun rekeyDb(newPin: String) {

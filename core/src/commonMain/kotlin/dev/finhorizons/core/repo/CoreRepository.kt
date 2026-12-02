@@ -42,6 +42,10 @@ class CoreRepository(private val db: AppDatabase) {
         backupKeepDays = meta("backup_keep_days")?.toIntOrNull() ?: 0,
         backupEveryDays = meta("backup_every_days")?.toIntOrNull() ?: 1,
         backupAtTime = meta("backup_at_time") ?: "03:00",
+        quickDays = meta("quick_days")?.toIntOrNull() ?: 7,
+        quickOpenAfter = meta("quick_open_after") == "1",
+        quickArticleIncome = meta("quick_article_income") ?: "",
+        quickArticleExpense = meta("quick_article_expense") ?: "",
     )
 
     fun saveSettings(settings: Settings) {
@@ -58,6 +62,10 @@ class CoreRepository(private val db: AppDatabase) {
         setMeta("backup_keep_days", settings.backupKeepDays.toString())
         setMeta("backup_every_days", settings.backupEveryDays.toString())
         setMeta("backup_at_time", settings.backupAtTime)
+        setMeta("quick_days", settings.quickDays.toString())
+        setMeta("quick_open_after", if (settings.quickOpenAfter) "1" else "0")
+        setMeta("quick_article_income", settings.quickArticleIncome)
+        setMeta("quick_article_expense", settings.quickArticleExpense)
     }
 
     fun articles(): List<Article> = queries.selectAllArticles().executeAsList().map { it.toArticle() }

@@ -4,6 +4,7 @@ import android.content.Context
 import dev.finhorizons.core.db.AndroidDatabaseFactory
 import dev.finhorizons.core.db.DatabaseOpener
 import dev.finhorizons.core.security.KeyVault
+import dev.finhorizons.ui.AppLog
 import java.io.File
 import java.io.RandomAccessFile
 import net.sqlcipher.database.SQLiteDatabase
@@ -57,25 +58,33 @@ object EncryptionManager {
     }
 
     fun encrypt(context: Context, rawKey: ByteArray): Boolean {
+        AppLog.add("encrypt: start")
         SQLiteDatabase.loadLibs(context)
         val path = dbFile(context).absolutePath
         val tmp = "$path.enc-tmp"
         File(tmp).delete()
         val db = try {
             SQLiteDatabase.openDatabase(path, "", null, SQLiteDatabase.OPEN_READWRITE)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            AppLog.add("encrypt: open plain failed: $e")
             return false
         }
         return try {
-            db.execSQL("ATTACH DATABASE '${sqlLiteral(tmp)}' AS enc KEY \"x'${rawKey.joinToString("") { "%02x".format(it) }}\"")
-            db.execSQL("SELECT sqlcipher_export('enc')")
-            db.execSQL("DETACH DATABASE enc")
+            AppLog.add("encrypt: plain opened, attaching target")
+            db.rawExecSQL("ATTACH DATABASE '${sqlLiteral(tmp)}' AS enc KEY \"x'${rawKey.joinToString("") { "%02x".format(it) }}\"")
+            db.rawExecSQL("SELECT sqlcipher_export('enc')")
+            db.rawExecSQL("DETACH DATABASE enc")
             db.close()
             cleanSideFiles(path)
             File(path).delete()
-            if (!File(tmp).renameTo(File(path))) return false
+            if (!File(tmp).renameTo(File(path))) {
+                AppLog.add("encrypt: rename failed")
+                return false
+            }
+            AppLog.add("encrypt: done, db is now encrypted")
             true
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            AppLog.add("encrypt: export failed: $e")
             try {
                 db.close()
             } catch (e2: Exception) {
@@ -86,6 +95,7 @@ object EncryptionManager {
     }
 
     fun decrypt(context: Context, rawKey: ByteArray): Boolean {
+        AppLog.add("decrypt: start")
         SQLiteDatabase.loadLibs(context)
         val path = dbFile(context).absolutePath
         val tmp = "$path.plain-tmp"
@@ -97,20 +107,27 @@ object EncryptionManager {
                 null,
                 SQLiteDatabase.OPEN_READWRITE,
             )
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            AppLog.add("decrypt: open encrypted failed: $e")
             return false
         }
         return try {
-            db.execSQL("ATTACH DATABASE '${sqlLiteral(tmp)}' AS plain KEY ''")
-            db.execSQL("SELECT sqlcipher_export('plain')")
-            db.execSQL("DETACH DATABASE plain")
+            AppLog.add("decrypt: opened, attaching plain target")
+            db.rawExecSQL("ATTACH DATABASE '${sqlLiteral(tmp)}' AS plain KEY ''")
+            db.rawExecSQL("SELECT sqlcipher_export('plain')")
+            db.rawExecSQL("DETACH DATABASE plain")
             db.close()
             cleanSideFiles(path)
             File(path).delete()
-            if (!File(tmp).renameTo(File(path))) return false
+            if (!File(tmp).renameTo(File(path))) {
+                AppLog.add("decrypt: rename failed")
+                return false
+            }
             prefs(context).edit().remove(KEY_WRAP_PIN).remove(KEY_WRAP_MASTER).apply()
+            AppLog.add("decrypt: done, db is now plain")
             true
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            AppLog.add("decrypt: export failed: $e")
             try {
                 db.close()
             } catch (e2: Exception) {

@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.ui.components.FhAlertDialog
+import dev.finhorizons.ui.components.SecretTextField
 import dev.finhorizons.ui.strings.Strings
 
 @Composable
@@ -86,7 +87,7 @@ fun PreLoadLockScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(Strings.t("lock_master_hint"))
-                    OutlinedTextField(key, { key = it }, label = { Text(Strings.t("lock_master_key")) }, singleLine = true)
+                    SecretTextField(key, { key = it }, Strings.t("lock_master_key"))
                 }
             },
             confirmButton = {

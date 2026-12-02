@@ -102,4 +102,8 @@ data class Settings(
     val backupKeepDays: Int = 0,
     val backupEveryDays: Int = 1,
     val backupAtTime: String = "03:00",
+    val quickDays: Int = 7,
+    val quickOpenAfter: Boolean = false,
+    val quickArticleIncome: String = "",
+    val quickArticleExpense: String = "",
 )

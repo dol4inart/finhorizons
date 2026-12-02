@@ -50,6 +50,7 @@ import dev.finhorizons.ui.components.FhChevron
 import dev.finhorizons.ui.components.FhDivider
 import dev.finhorizons.ui.components.FhSectionHeader
 import dev.finhorizons.ui.components.FhSettingsRow
+import dev.finhorizons.ui.components.SecretTextField
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -207,7 +208,7 @@ fun SettingsSubPage(
                         FhDivider()
                         FhSettingsRow(
                             headline = Strings.t("security_master"),
-                            supporting = Strings.t("security_master_hint"),
+                            supporting = if (vm.hasMasterKey()) Strings.t("security_master_installed") else Strings.t("security_master_hint"),
                             onClick = { showMasterDialog = true },
                             trailing = { FhChevron() },
                         )
@@ -218,7 +219,13 @@ fun SettingsSubPage(
                         PinDialog(vm, onDismiss = { showPinDialog = false })
                     }
                     if (showMasterDialog) {
-                        MasterKeyDialog(vm, onDismiss = { showMasterDialog = false })
+                        MasterKeyDialog(
+                            vm,
+                            onDismiss = { showMasterDialog = false },
+                            onResult = { ok ->
+                                if (ok) scope.launch { snackbarHostState.showSnackbar(Strings.t("quick_saved")) }
+                            },
+                        )
                     }
                     if (showEncryptionPinDialog) {
                         EncryptionPinDialog(
@@ -615,11 +622,11 @@ private fun PinDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         title = { Text(Strings.t("security_pin")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                SecretTextField(
                     current,
                     { current = it; wrong = false },
-                    label = { Text(Strings.t(if (confirmStage) "security_pin_confirm" else "security_pin_new")) },
-                    singleLine = true,
+                    Strings.t(if (confirmStage) "security_pin_confirm" else "security_pin_new"),
+                    numeric = true,
                     isError = wrong,
                 )
                 if (wrong) Text(Strings.t("security_pin_wrong"), color = MaterialTheme.colorScheme.error)
@@ -649,56 +656,52 @@ private fun PinDialog(vm: AppViewModel, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun MasterKeyDialog(vm: AppViewModel, onDismiss: () -> Unit) {
-    var key by remember { mutableStateOf("") }
+private fun MasterKeyDialog(vm: AppViewModel, onDismiss: () -> Unit, onResult: (Boolean) -> Unit) {
+    var currentKey by remember { mutableStateOf("") }
+    var first by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var checked by remember { mutableStateOf(!vm.hasMasterKey()) }
+    var wrongCurrent by remember { mutableStateOf(false) }
+    var mismatch by remember { mutableStateOf(false) }
     FhAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(Strings.t("security_master")) },
+        title = { Text(Strings.t(if (checked) "security_master_set" else "security_master")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(Strings.t("security_master_hint"), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(key, { key = it }, label = { Text(Strings.t("lock_master_key")) }, singleLine = true)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (key.isNotBlank()) {
-                    vm.setMasterKey(key)
-                    onDismiss()
-                }
-            }) { Text(Strings.t("save")) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
-    )
-}
-
-@Composable
-private fun EncryptionPinDialog(vm: AppViewModel, onDismiss: () -> Unit, onResult: (Boolean) -> Unit) {
-    var pin by remember { mutableStateOf("") }
-    var failed by remember { mutableStateOf(false) }
-    FhAlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(Strings.t(if (vm.dbEncrypted) "encryption_off" else "encryption_on")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(Strings.t("encryption_hint"), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
-                    pin,
-                    { pin = it; failed = false },
-                    label = { Text(Strings.t("encryption_enter_pin")) },
-                    singleLine = true,
-                    isError = failed,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (pin.length == 4 && vm.checkPin(pin)) {
-                    val ok = vm.setDbEncryption(!vm.dbEncrypted, pin)
-                    onDismiss()
-                    onResult(ok)
+                if (!checked) {
+                    SecretTextField(
+                        currentKey,
+                        { currentKey = it; wrongCurrent = false },
+                        Strings.t("lock_master_current"),
+                        isError = wrongCurrent,
+                    )
+                    if (wrongCurrent) Text(Strings.t("lock_master_bad"), color = MaterialTheme.colorScheme.error)
                 } else {
-                    failed = true
+                    SecretTextField(first, { first = it; mismatch = false }, Strings.t("security_master_new"))
+                    SecretTextField(confirm, { confirm = it; mismatch = false }, Strings.t("security_pin_confirm"), isError = mismatch)
+                    if (mismatch) Text(Strings.t("security_pin_wrong"), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (!checked) {
+                    if (vm.verifyMaster(currentKey)) {
+                        checked = true
+                    } else {
+                        wrongCurrent = true
+                    }
+                } else {
+                    if (first.isNotBlank() && first == confirm) {
+                        vm.setMasterKey(first)
+                        onResult(true)
+                        onDismiss()
+                    } else {
+                        mismatch = true
+                        first = ""
+                        confirm = ""
+                    }
                 }
             }) { Text(Strings.t("save")) }
         },

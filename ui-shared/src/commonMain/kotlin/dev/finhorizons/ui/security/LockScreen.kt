@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.ui.components.FhAlertDialog
+import dev.finhorizons.ui.components.SecretTextField
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.viewmodel.AppViewModel
 
@@ -94,7 +95,7 @@ fun LockScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(Strings.t("lock_master_hint"))
-                    OutlinedTextField(key, { key = it; bad = false }, label = { Text(Strings.t("lock_master_key")) }, singleLine = true, isError = bad)
+                    SecretTextField(key, { key = it; bad = false }, Strings.t("lock_master_key"), isError = bad)
                     if (bad) Text(Strings.t("lock_master_bad"), color = MaterialTheme.colorScheme.error)
                 }
             },

@@ -145,10 +145,25 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     }
 
     fun setDbEncryption(enabled: Boolean, pin: String): Boolean {
-        if (!platform.setDbEncryption(enabled, pin)) return false
-        replaceRepo(platform.reopenDatabase())
+        val ok = try {
+            platform.setDbEncryption(enabled, pin)
+        } catch (e: Throwable) {
+            dev.finhorizons.ui.AppLog.add("setDbEncryption: platform threw: $e")
+            false
+        }
+        try {
+            replaceRepo(platform.reopenDatabase())
+        } catch (e: Throwable) {
+            dev.finhorizons.ui.AppLog.add("setDbEncryption: reopen failed: $e")
+        }
         refreshSecurity()
-        return true
+        return ok
+    }
+
+    fun verifyMaster(key: String): Boolean {
+        val salt = repo.meta("security_master_salt") ?: return false
+        val hash = repo.meta("security_master_hash") ?: return false
+        return PinHash.verify(key, salt, hash)
     }
 
     fun unlockWithMaster(key: String): Boolean {
