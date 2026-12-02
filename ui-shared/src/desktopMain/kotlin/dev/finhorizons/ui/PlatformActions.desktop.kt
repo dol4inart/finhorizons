@@ -23,7 +23,7 @@ actual class PlatformActions(
         return CoreRepository(db)
     }
 
-    actual suspend fun initialRepoAsync(): CoreRepository = withContext(Dispatchers.IO) { initialRepo() }
+    actual suspend fun initialRepoAsync(passphrase: String?): CoreRepository = withContext(Dispatchers.IO) { initialRepo() }
 
     actual fun shareBytes(bytes: ByteArray, fileName: String, mimeType: String) {
         val chooser = JFileChooser().apply {
@@ -100,4 +100,20 @@ actual class PlatformActions(
     actual fun biometricAvailable(): Boolean = false
 
     actual fun authenticateBiometric(onResult: (Boolean) -> Unit) = onResult(false)
+
+    actual fun isDbEncrypted(): Boolean = false
+
+    actual fun canEncryptDb(): Boolean = false
+
+    actual fun dbEncrypted(): Boolean = false
+
+    actual fun hasMasterWrap(): Boolean = false
+
+    actual fun setDbEncryption(enabled: Boolean, pin: String): Boolean = false
+
+    actual fun rekeyDb(newPin: String) {}
+
+    actual fun rewrapMaster(masterKey: String) {}
+
+    actual fun clearPinWrap() {}
 }

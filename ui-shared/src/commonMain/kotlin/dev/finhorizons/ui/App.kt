@@ -45,14 +45,44 @@ import dev.finhorizons.ui.summary.SummaryScreen
 import dev.finhorizons.ui.theme.FinHorizonsTheme
 import dev.finhorizons.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.CoroutineScope
+import dev.finhorizons.ui.security.PreLoadLockScreen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: PlatformActions) {
+fun FinHorizonsApp(repoFactory: suspend (String?) -> CoreRepository, platform: PlatformActions) {
     var vm by remember { mutableStateOf<AppViewModel?>(null) }
+    var needPinBeforeLoad by remember { mutableStateOf(platform.isDbEncrypted()) }
+    var wrongPinBeforeLoad by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun trySecret(secret: String) {
+        scope.launch {
+            try {
+                val v = withContext(Dispatchers.Default) { AppViewModel(repoFactory(secret), platform) }
+                v.loadInitial()
+                v.unlocked = true
+                vm = v
+                needPinBeforeLoad = false
+            } catch (e: Exception) {
+                wrongPinBeforeLoad = true
+            }
+        }
+    }
+    if (needPinBeforeLoad) {
+        FinHorizonsTheme("auto", true) {
+            PreLoadLockScreen(
+                wrong = wrongPinBeforeLoad,
+                hasMasterWrap = platform.hasMasterWrap(),
+                onPin = { secret -> trySecret(secret) },
+                onMaster = { secret -> trySecret(secret) },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        return
+    }
     LaunchedEffect(Unit) {
-        val v = withContext(Dispatchers.Default) { AppViewModel(repoFactory(), platform) }
+        val v = withContext(Dispatchers.Default) { AppViewModel(repoFactory(null), platform) }
         v.loadInitial()
         vm = v
     }

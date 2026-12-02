@@ -30,6 +30,7 @@ kotlin {
             implementation(libs.androidx.work)
             implementation(libs.androidx.biometric)
             implementation(libs.androidx.fragment.ktx)
+            implementation(libs.sqlcipher.android)
         }
     }
 }

@@ -56,7 +56,7 @@ class MainActivity : FragmentActivity() {
             ?: filesDir.resolve("backups").absolutePath
         val platform = PlatformActions(this, AndroidDatabaseFactory.DEFAULT_NAME, backupDir)
         setContent {
-            FinHorizonsApp({ platform.initialRepoAsync() }, platform)
+            FinHorizonsApp({ platform.initialRepoAsync(it) }, platform)
         }
     }
 

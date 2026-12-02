@@ -113,7 +113,7 @@ fun LockScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PinPad(modifier: Modifier = Modifier, onDigit: (Int) -> Unit, onBack: () -> Unit) {
+internal fun PinPad(modifier: Modifier = Modifier, onDigit: (Int) -> Unit, onBack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf(

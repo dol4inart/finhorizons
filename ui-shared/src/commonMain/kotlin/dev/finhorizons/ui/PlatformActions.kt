@@ -3,7 +3,7 @@ package dev.finhorizons.ui
 import dev.finhorizons.core.repo.CoreRepository
 
 expect class PlatformActions {
-    suspend fun initialRepoAsync(): CoreRepository
+    suspend fun initialRepoAsync(passphrase: String? = null): CoreRepository
     fun shareBytes(bytes: ByteArray, fileName: String, mimeType: String)
     suspend fun pickBytes(mimeType: String): Pair<String, ByteArray>?
     fun currentDbPath(): String
@@ -18,4 +18,12 @@ expect class PlatformActions {
     fun cancelScheduledBackups()
     fun biometricAvailable(): Boolean
     fun authenticateBiometric(onResult: (Boolean) -> Unit)
+    fun isDbEncrypted(): Boolean
+    fun canEncryptDb(): Boolean
+    fun dbEncrypted(): Boolean
+    fun hasMasterWrap(): Boolean
+    fun setDbEncryption(enabled: Boolean, pin: String): Boolean
+    fun rekeyDb(newPin: String)
+    fun rewrapMaster(masterKey: String)
+    fun clearPinWrap()
 }

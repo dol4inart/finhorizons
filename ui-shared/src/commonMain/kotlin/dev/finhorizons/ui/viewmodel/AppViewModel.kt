@@ -94,9 +94,13 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         if (platform.backupNow(settings.backupKeepCopies, settings.backupKeepDays)) dirty = false
     }
 
+    var dbEncrypted by mutableStateOf(false)
+        private set
+
     fun refreshSecurity() {
         securityPinSet = !repo.meta("security_pin_hash").isNullOrBlank()
         securityBiometric = repo.meta("security_biometric") == "1"
+        dbEncrypted = platform.dbEncrypted()
     }
 
     fun checkPin(pin: String): Boolean {
@@ -114,6 +118,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         val salt = PinHash.newSalt()
         repo.setMeta("security_pin_salt", salt)
         repo.setMeta("security_pin_hash", PinHash.hash(pin, salt))
+        if (platform.dbEncrypted()) platform.rekeyDb(pin)
         refreshSecurity()
         unlocked = true
     }
@@ -136,12 +141,21 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         val salt = PinHash.newSalt()
         repo.setMeta("security_master_salt", salt)
         repo.setMeta("security_master_hash", PinHash.hash(key, salt))
+        if (platform.dbEncrypted()) platform.rewrapMaster(key)
+    }
+
+    fun setDbEncryption(enabled: Boolean, pin: String): Boolean {
+        if (!platform.setDbEncryption(enabled, pin)) return false
+        replaceRepo(platform.reopenDatabase())
+        refreshSecurity()
+        return true
     }
 
     fun unlockWithMaster(key: String): Boolean {
         val salt = repo.meta("security_master_salt") ?: return false
         val hash = repo.meta("security_master_hash") ?: return false
         return if (PinHash.verify(key, salt, hash)) {
+            if (platform.dbEncrypted()) platform.clearPinWrap()
             clearPin()
             unlocked = true
             true

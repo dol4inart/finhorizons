@@ -1,2 +1,3 @@
 -keep class app.cash.sqldelight.** { *; }
+-keep class net.sqlcipher.** { *; }
 -dontwarn org.slf4j.**

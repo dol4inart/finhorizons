@@ -74,6 +74,7 @@ fun SettingsSubPage(
     var versionTaps by remember { mutableStateOf(0) }
     var showPinDialog by remember { mutableStateOf(false) }
     var showMasterDialog by remember { mutableStateOf(false) }
+    var showEncryptionPinDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier.fillMaxSize(),
@@ -179,11 +180,28 @@ fun SettingsSubPage(
                                 trailing = { FhChevron() },
                             )
                         }
-                        if (vm.securityPinSet && vm.platform.biometricAvailable()) {
+                        if (vm.securityPinSet && !vm.dbEncrypted && vm.platform.biometricAvailable()) {
                             FhDivider()
                             FhSettingsRow(
                                 headline = Strings.t("security_biometric"),
                                 trailing = { Switch(checked = vm.securityBiometric, onCheckedChange = { vm.setBiometricEnabled(it) }) },
+                            )
+                        }
+                        if (vm.platform.canEncryptDb()) {
+                            FhDivider()
+                            FhSettingsRow(
+                                headline = Strings.t("encryption"),
+                                supporting = Strings.t("encryption_hint"),
+                                onClick = {
+                                    if (vm.dbEncrypted) {
+                                        showEncryptionPinDialog = true
+                                    } else if (vm.securityPinSet) {
+                                        showEncryptionPinDialog = true
+                                    } else {
+                                        scope.launch { snackbarHostState.showSnackbar(Strings.t("encryption_need_pin")) }
+                                    }
+                                },
+                                trailing = { Switch(checked = vm.dbEncrypted, onCheckedChange = { showEncryptionPinDialog = true }) },
                             )
                         }
                         FhDivider()
@@ -201,6 +219,15 @@ fun SettingsSubPage(
                     }
                     if (showMasterDialog) {
                         MasterKeyDialog(vm, onDismiss = { showMasterDialog = false })
+                    }
+                    if (showEncryptionPinDialog) {
+                        EncryptionPinDialog(
+                            vm,
+                            onDismiss = { showEncryptionPinDialog = false },
+                            onResult = { ok ->
+                                if (!ok) scope.launch { snackbarHostState.showSnackbar(Strings.t("encryption_failed")) }
+                            },
+                        )
                     }
                 }
             }
@@ -638,6 +665,40 @@ private fun MasterKeyDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                 if (key.isNotBlank()) {
                     vm.setMasterKey(key)
                     onDismiss()
+                }
+            }) { Text(Strings.t("save")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
+    )
+}
+
+@Composable
+private fun EncryptionPinDialog(vm: AppViewModel, onDismiss: () -> Unit, onResult: (Boolean) -> Unit) {
+    var pin by remember { mutableStateOf("") }
+    var failed by remember { mutableStateOf(false) }
+    FhAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.t(if (vm.dbEncrypted) "encryption_off" else "encryption_on")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(Strings.t("encryption_hint"), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    pin,
+                    { pin = it; failed = false },
+                    label = { Text(Strings.t("encryption_enter_pin")) },
+                    singleLine = true,
+                    isError = failed,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (pin.length == 4 && vm.checkPin(pin)) {
+                    val ok = vm.setDbEncryption(!vm.dbEncrypted, pin)
+                    onDismiss()
+                    onResult(ok)
+                } else {
+                    failed = true
                 }
             }) { Text(Strings.t("save")) }
         },

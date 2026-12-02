@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import dev.finhorizons.ui.backup.AndroidBackups
 import dev.finhorizons.ui.backup.BackupWorker
 import dev.finhorizons.ui.security.BiometricAuth
+import dev.finhorizons.ui.security.EncryptionManager
 import java.util.concurrent.TimeUnit
 import androidx.core.content.FileProvider
 import dev.finhorizons.core.db.AndroidDatabaseFactory
@@ -65,13 +66,31 @@ actual class PlatformActions(
             }
         }
 
-    fun initialRepo(): CoreRepository {
-        val (db, drv) = AndroidDatabaseFactory.createWithDriver(activity, dbName, backupDir)
+    private var lastPassphrase: ByteArray? = null
+
+    private fun cipherFactory(rawKey: ByteArray): net.sqlcipher.database.SupportFactory {
+        net.sqlcipher.database.SQLiteDatabase.loadLibs(activity)
+        return net.sqlcipher.database.SupportFactory(rawKey)
+    }
+
+    private fun resolveKey(secret: String?): ByteArray? {
+        if (secret == null) return null
+        val byPin = EncryptionManager.unwrapWithPin(activity, secret)
+        if (byPin != null) return byPin
+        return EncryptionManager.unwrapWithMaster(activity, secret)
+    }
+
+    fun initialRepo(secret: String? = null): CoreRepository {
+        val rawKey = resolveKey(secret)
+        val factory = rawKey?.let { cipherFactory(it) }
+        val (db, drv) = AndroidDatabaseFactory.createWithDriver(activity, dbName, backupDir, factory)
         driver = drv
+        if (rawKey != null) lastPassphrase = rawKey
         return CoreRepository(db)
     }
 
-    actual suspend fun initialRepoAsync(): CoreRepository = withContext(Dispatchers.IO) { initialRepo() }
+    actual suspend fun initialRepoAsync(passphrase: String?): CoreRepository =
+        withContext(Dispatchers.IO) { initialRepo(passphrase) }
 
     actual fun shareBytes(bytes: ByteArray, fileName: String, mimeType: String) {
         val file = File(activity.cacheDir, fileName)
@@ -102,9 +121,23 @@ actual class PlatformActions(
 
     actual fun reopenDatabase(): CoreRepository {
         driver?.close()
-        val (db, drv) = AndroidDatabaseFactory.createWithDriver(activity, dbName, backupDir)
-        driver = drv
-        return CoreRepository(db)
+        val pass = lastPassphrase
+        if (pass != null) {
+            try {
+                net.sqlcipher.database.SQLiteDatabase.loadLibs(activity)
+                val (db, drv) = AndroidDatabaseFactory.createWithDriver(
+                    activity,
+                    dbName,
+                    backupDir,
+                    cipherFactory(pass),
+                )
+                driver = drv
+                return CoreRepository(db)
+            } catch (e: Exception) {
+                lastPassphrase = null
+            }
+        }
+        return initialRepo()
     }
 
     actual fun chooseBackupFolder(onPicked: (String?) -> Unit) {
@@ -140,5 +173,48 @@ actual class PlatformActions(
 
     actual fun authenticateBiometric(onResult: (Boolean) -> Unit) {
         BiometricAuth.authenticate(activity, onResult)
+    }
+
+    actual fun isDbEncrypted(): Boolean = EncryptionManager.isEncryptedFile(activity)
+
+    actual fun canEncryptDb(): Boolean = true
+
+    actual fun dbEncrypted(): Boolean = EncryptionManager.hasPinWrap(activity)
+
+    actual fun hasMasterWrap(): Boolean = EncryptionManager.hasMasterWrap(activity)
+
+    actual fun setDbEncryption(enabled: Boolean, pin: String): Boolean {
+        driver?.close()
+        driver = null
+        val ok = if (enabled) {
+            val rawKey = dev.finhorizons.core.security.KeyVault.newKey()
+            val encrypted = EncryptionManager.encrypt(activity, rawKey)
+            if (encrypted) {
+                EncryptionManager.wrapPin(activity, rawKey, pin)
+                lastPassphrase = rawKey
+            }
+            encrypted
+        } else {
+            val rawKey = lastPassphrase ?: EncryptionManager.unwrapWithPin(activity, pin)
+            if (rawKey == null) return false
+            val decrypted = EncryptionManager.decrypt(activity, rawKey)
+            if (decrypted) lastPassphrase = null
+            decrypted
+        }
+        return ok
+    }
+
+    actual fun rekeyDb(newPin: String) {
+        val rawKey = lastPassphrase ?: return
+        EncryptionManager.rewrapPin(activity, rawKey, newPin)
+    }
+
+    actual fun rewrapMaster(masterKey: String) {
+        val rawKey = lastPassphrase ?: return
+        EncryptionManager.wrapMaster(activity, rawKey, masterKey)
+    }
+
+    actual fun clearPinWrap() {
+        EncryptionManager.clearPinWrap(activity)
     }
 }
