@@ -2,9 +2,7 @@ package dev.finhorizons.ui.security
 
 import android.content.Context
 import app.cash.sqldelight.db.QueryResult
-import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import dev.finhorizons.core.db.AndroidDatabaseFactory
-import dev.finhorizons.core.db.AppDatabase
 import dev.finhorizons.core.db.DatabaseOpener
 import dev.finhorizons.core.security.KeyVault
 import dev.finhorizons.ui.AppLog
@@ -59,7 +57,12 @@ object EncryptionManager {
     private fun verifyCipherOpen(context: Context, name: String, rawKey: ByteArray): Boolean {
         return try {
             SQLiteDatabase.loadLibs(context)
-            val driver = AndroidSqliteDriver(AppDatabase.Schema, context, name, net.sqlcipher.database.SupportFactory(rawKey.copyOf()))
+            val (_, driver) = AndroidDatabaseFactory.createWithDriver(
+                context,
+                name,
+                null,
+                net.sqlcipher.database.SupportFactory(rawKey.copyOf()),
+            )
             val version = driver.executeQuery(
                 null,
                 "PRAGMA user_version",
@@ -77,7 +80,7 @@ object EncryptionManager {
 
     private fun verifyPlainOpen(context: Context, name: String): Boolean {
         return try {
-            val driver = AndroidSqliteDriver(AppDatabase.Schema, context, name)
+            val (_, driver) = AndroidDatabaseFactory.createWithDriver(context, name, null)
             val version = driver.executeQuery(
                 null,
                 "PRAGMA user_version",
