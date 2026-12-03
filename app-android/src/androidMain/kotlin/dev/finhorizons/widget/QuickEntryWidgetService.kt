@@ -11,7 +11,6 @@ import dev.finhorizons.core.model.Money
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
-import kotlinx.datetime.todayIn
 
 class QuickEntryWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Factory(applicationContext)
@@ -29,7 +28,7 @@ class QuickEntryWidgetService : RemoteViewsService() {
         override fun onDataSetChanged() {
             val repo = CoreRepository(AndroidDatabaseFactory.create(context))
             val settings = repo.settings()
-            val today = LocalDate.todayIn(kotlinx.datetime.TimeZone.currentSystemDefault())
+            val today = kotlin.time.Clock.System.todayIn(kotlinx.datetime.TimeZone.currentSystemDefault())
             val to = today.plus(settings.quickDays, DateTimeUnit.DAY)
             rows = repo.entriesBetween(today, to)
                 .filter { it.entry.factK == null }

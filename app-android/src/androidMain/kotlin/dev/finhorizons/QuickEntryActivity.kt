@@ -41,7 +41,6 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
-import kotlinx.datetime.todayIn
 
 class QuickEntryActivity : FragmentActivity() {
 
@@ -60,7 +59,7 @@ class QuickEntryActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         val repo = CoreRepository(AndroidDatabaseFactory.create(this))
         val settings = repo.settings()
-        val today = LocalDate.todayIn(TimeZone.currentSystemDefault())
+        val today = kotlin.time.Clock.System.todayIn(TimeZone.currentSystemDefault())
         val days = settings.quickDays.coerceIn(1, 30)
         val upcoming = repo.entriesBetween(today, today.plus(days, DateTimeUnit.DAY))
             .filter { it.entry.factK == null }
