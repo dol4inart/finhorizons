@@ -140,6 +140,30 @@ fun SettingsSubPage(
                         }
                     }
                 }
+                if (vm.platform.quickWidgetSupported()) {
+                    item { FhSectionHeader(Strings.t("quick_widget")) }
+                    item {
+                        FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                            var days by remember { mutableStateOf(vm.settings.quickDays.toString()) }
+                            OutlinedTextField(
+                                days,
+                                { days = it; it.toIntOrNull()?.let { n -> vm.saveSettings(vm.settings.copy(quickDays = n.coerceIn(1, 30))) } },
+                                label = { Text(Strings.t("quick_days")) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                            )
+                            FhDivider()
+                            FhSettingsRow(
+                                headline = Strings.t("quick_open_after"),
+                                trailing = { Switch(checked = vm.settings.quickOpenAfter, onCheckedChange = { vm.saveSettings(vm.settings.copy(quickOpenAfter = it)) }) },
+                            )
+                            FhDivider()
+                            ArticlePickerRow(Strings.t("quick_article_income"), vm, isIncome = true)
+                            FhDivider()
+                            ArticlePickerRow(Strings.t("quick_article_expense"), vm, isIncome = false)
+                        }
+                    }
+                }
             }
             "language" -> {
                 item { FhSectionHeader(Strings.t("language")) }
@@ -680,4 +704,34 @@ private fun MasterKeyDialog(vm: AppViewModel, onDismiss: () -> Unit, onResult: (
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
     )
+}
+
+@Composable
+private fun ArticlePickerRow(label: String, vm: AppViewModel, isIncome: Boolean) {
+    val names = vm.articles.filter { if (isIncome) it.kind == ArticleKind.INCOME else it.kind == ArticleKind.EXPENSE }.map { it.name }
+    val current = if (isIncome) vm.settings.quickArticleIncome else vm.settings.quickArticleExpense
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            current.ifEmpty { names.firstOrNull() ?: "" },
+            {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).menuAnchor(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            names.forEach { name ->
+                DropdownMenuItem(
+                    text = { Text(name) },
+                    onClick = {
+                        vm.saveSettings(
+                            if (isIncome) vm.settings.copy(quickArticleIncome = name) else vm.settings.copy(quickArticleExpense = name),
+                        )
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
 }

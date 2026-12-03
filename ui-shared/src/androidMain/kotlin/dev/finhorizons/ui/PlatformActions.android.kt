@@ -142,4 +142,6 @@ actual class PlatformActions(
         BiometricAuth.authenticate(activity, onResult)
     }
 
+    actual fun quickWidgetSupported(): Boolean = true
+
 }

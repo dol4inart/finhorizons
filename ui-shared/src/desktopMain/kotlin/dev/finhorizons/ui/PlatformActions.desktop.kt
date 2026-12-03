@@ -101,4 +101,6 @@ actual class PlatformActions(
 
     actual fun authenticateBiometric(onResult: (Boolean) -> Unit) = onResult(false)
 
+    actual fun quickWidgetSupported(): Boolean = false
+
 }

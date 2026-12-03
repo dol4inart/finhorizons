@@ -18,4 +18,5 @@ expect class PlatformActions {
     fun cancelScheduledBackups()
     fun biometricAvailable(): Boolean
     fun authenticateBiometric(onResult: (Boolean) -> Unit)
+    fun quickWidgetSupported(): Boolean
 }
