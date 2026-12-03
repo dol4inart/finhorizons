@@ -28,11 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import dev.finhorizons.core.db.AndroidDatabaseFactory
+import dev.finhorizons.core.repo.CoreRepository
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.model.ArticleKind
 import dev.finhorizons.core.model.EntryView
 import dev.finhorizons.core.model.Money
-import dev.finhorizons.core.repo.CoreRepository
 import dev.finhorizons.ui.components.FhCard
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.theme.FinHorizonsTheme
@@ -57,7 +57,7 @@ class QuickEntryActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val repo = AndroidDatabaseFactory.create(this)
+        val repo = CoreRepository(AndroidDatabaseFactory.create(this))
         val settings = repo.settings()
         val today = LocalDate.todayIn(TimeZone.currentSystemDefault())
         val days = settings.quickDays.coerceIn(1, 30)
@@ -85,13 +85,13 @@ class QuickEntryActivity : FragmentActivity() {
     }
 
     fun saveFact(view: EntryView, factK: Long, openAfter: Boolean) {
-        val repo = AndroidDatabaseFactory.create(this)
+        val repo = CoreRepository(AndroidDatabaseFactory.create(this))
         repo.setFact(view.entry.id, factK)
         afterSave(openAfter)
     }
 
     fun saveNew(income: Boolean, amountK: Long, name: String, today: LocalDate, openAfter: Boolean) {
-        val repo = AndroidDatabaseFactory.create(this)
+        val repo = CoreRepository(AndroidDatabaseFactory.create(this))
         val settings = repo.settings()
         val wanted = if (income) settings.quickArticleIncome else settings.quickArticleExpense
         val kind = if (income) ArticleKind.INCOME else ArticleKind.EXPENSE

@@ -6,6 +6,7 @@ import android.widget.RemoteViewsService
 import dev.finhorizons.QuickEntryActivity
 import dev.finhorizons.R
 import dev.finhorizons.core.db.AndroidDatabaseFactory
+import dev.finhorizons.core.repo.CoreRepository
 import dev.finhorizons.core.model.Money
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -25,7 +26,7 @@ class QuickEntryWidgetService : RemoteViewsService() {
         override fun onDestroy() {}
 
         override fun onDataSetChanged() {
-            val repo = AndroidDatabaseFactory.create(context)
+            val repo = CoreRepository(AndroidDatabaseFactory.create(context))
             val settings = repo.settings()
             val today = LocalDate.todayIn(kotlinx.datetime.TimeZone.currentSystemDefault())
             val to = today.plus(settings.quickDays, DateTimeUnit.DAY)
