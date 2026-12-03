@@ -47,18 +47,15 @@
             android:textSize="12sp"
             android:textStyle="bold" />
 
-        <Button
+        <ImageButton
             android:id="@+id/widget_btn_refresh"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp"
-            android:text="@string/widget_refresh"
-            android:textSize="11sp" />
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/widget_btn_refresh_bg"
+            android:src="@drawable/ic_widget_refresh"
+            android:contentDescription="@string/widget_refresh"
+            android:scaleType="centerInside"
+            android:padding="5dp" />
     </LinearLayout>
 
     <ListView
