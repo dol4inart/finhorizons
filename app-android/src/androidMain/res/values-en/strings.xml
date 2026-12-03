@@ -7,4 +7,5 @@
     <string name="widget_upcoming">Upcoming without fact</string>
     <string name="widget_empty">All facts entered</string>
     <string name="quick_widget_label">Quick entry</string>
+    <string name="widget_refresh">Refresh</string>
 </resources>

@@ -421,6 +421,7 @@ private fun ArticlesView(vm: AppViewModel, entries: List<EntryView>) {
 data class EntryEditorState(
     val entry: EntryView? = null,
     val date: LocalDate = LocalDate(2000, 1, 1),
+    val defaultArticleId: Long? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -430,7 +431,14 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
     var dateText by remember { mutableStateOf(if (existing != null) RuFormats.formatDate(existing.entry.date) else RuFormats.formatDate(state.date)) }
     var name by remember { mutableStateOf(existing?.entry?.name ?: "") }
     var articleExpanded by remember { mutableStateOf(false) }
-    var selectedArticleId by remember { mutableStateOf<Long?>(existing?.entry?.articleId ?: vm.articles.firstOrNull { it.kind == ArticleKind.EXPENSE }?.id ?: vm.articles.firstOrNull()?.id) }
+    var selectedArticleId by remember {
+        mutableStateOf(
+            existing?.entry?.articleId
+                ?: state.defaultArticleId
+                ?: vm.articles.firstOrNull { it.kind == ArticleKind.EXPENSE }?.id
+                ?: vm.articles.firstOrNull()?.id,
+        )
+    }
     var newArticle by remember { mutableStateOf("") }
     var useNewArticle by remember { mutableStateOf(false) }
     var planText by remember { mutableStateOf(existing?.let { Money.formatRu(it.entry.amountK) } ?: "") }
