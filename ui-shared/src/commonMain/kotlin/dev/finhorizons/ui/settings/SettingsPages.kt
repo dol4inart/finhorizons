@@ -706,6 +706,7 @@ private fun MasterKeyDialog(vm: AppViewModel, onDismiss: () -> Unit, onResult: (
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ArticlePickerRow(label: String, vm: AppViewModel, isIncome: Boolean) {
     val names = vm.articles.filter { if (isIncome) it.kind == ArticleKind.INCOME else it.kind == ArticleKind.EXPENSE }.map { it.name }
