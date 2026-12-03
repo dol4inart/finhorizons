@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -68,7 +69,7 @@ class QuickEntryActivity : FragmentActivity() {
         val platform = PlatformActions(this, AndroidDatabaseFactory.DEFAULT_NAME, defaultBackupDir())
         val repo = runBlocking { platform.initialRepoAsync() }
         vm = AppViewModel(repo, platform)
-        val today = kotlinx.time.Clock.System.todayIn(kotlinx.datetime.TimeZone.currentSystemDefault())
+        val today = kotlin.time.Clock.System.todayIn(kotlinx.datetime.TimeZone.currentSystemDefault())
         val days = vm.settings.quickDays.coerceIn(1, 30)
         val upcoming = repo.entriesBetween(today, today.plus(days, DateTimeUnit.DAY))
             .filter { it.entry.factK == null }
