@@ -55,6 +55,7 @@ class QuickEntryActivity : FragmentActivity() {
     private var picked by mutableStateOf<EntryView?>(null)
     private var newIncome by mutableStateOf<Boolean?>(null)
 
+    @OptIn(kotlin.time.ExperimentalTime::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val repo = CoreRepository(AndroidDatabaseFactory.create(this))

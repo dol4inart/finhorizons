@@ -25,6 +25,7 @@ class QuickEntryWidgetService : RemoteViewsService() {
         override fun onCreate() {}
         override fun onDestroy() {}
 
+        @OptIn(kotlin.time.ExperimentalTime::class)
         override fun onDataSetChanged() {
             val repo = CoreRepository(AndroidDatabaseFactory.create(context))
             val settings = repo.settings()
