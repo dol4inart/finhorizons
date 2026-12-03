@@ -5,12 +5,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,55 +40,77 @@ fun LockScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     var showMaster by remember { mutableStateOf(false) }
+    val biometric = vm.securityBiometric && vm.platform.biometricAvailable()
 
     LaunchedEffect(Unit) {
-        if (vm.securityBiometric && vm.platform.biometricAvailable()) {
+        if (biometric) {
             vm.platform.authenticateBiometric { ok -> if (ok) vm.unlock() }
         }
     }
 
-    Column(
-        modifier.fillMaxSize().background(cs.background),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(Strings.t("app_name"), style = MaterialTheme.typography.headlineMedium, color = cs.onBackground)
-        Text(
-            if (error) Strings.t("lock_wrong_pin") else Strings.t("lock_enter_pin"),
-            Modifier.padding(top = 8.dp, bottom = 16.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (error) cs.error else cs.onSurfaceVariant,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            repeat(4) { i ->
-                Box(
-                    Modifier.size(14.dp).background(
-                        if (i < pin.length) cs.primary else cs.surfaceVariant,
-                        CircleShape,
-                    ),
-                )
+    Surface(modifier.fillMaxSize(), color = cs.background) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.weight(1.1f))
+            Surface(shape = CircleShape, color = cs.secondaryContainer, modifier = Modifier.size(72.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Savings, contentDescription = null, tint = cs.onSecondaryContainer, modifier = Modifier.size(34.dp))
+                }
             }
-        }
-        PinPad(
-            Modifier.padding(top = 24.dp),
-            onDigit = { d ->
-                error = false
-                if (pin.length < 4) {
-                    pin += d.toString()
-                    if (pin.length == 4) {
-                        if (!vm.checkPin(pin)) {
-                            error = true
-                            pin = ""
+            Spacer(Modifier.height(20.dp))
+            Text(Strings.t("app_name"), style = MaterialTheme.typography.headlineSmall, color = cs.onBackground)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (error) Strings.t("lock_wrong_pin") else Strings.t("lock_enter_pin"),
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (error) cs.error else cs.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(28.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                repeat(4) { i ->
+                    Box(
+                        Modifier
+                            .size(14.dp)
+                            .background(
+                                when {
+                                    i < pin.length -> cs.primary
+                                    error -> cs.error
+                                    else -> cs.outlineVariant
+                                },
+                                CircleShape,
+                            ),
+                    )
+                }
+            }
+            Spacer(Modifier.height(32.dp))
+            PinPad(
+                onDigit = { d ->
+                    error = false
+                    if (pin.length < 4) {
+                        pin += d.toString()
+                        if (pin.length == 4) {
+                            if (!vm.checkPin(pin)) {
+                                error = true
+                                pin = ""
+                            }
                         }
                     }
+                },
+                onBack = { if (pin.isNotEmpty()) pin = pin.dropLast(1) },
+                onBiometric = { vm.platform.authenticateBiometric { ok -> if (ok) vm.unlock() } },
+                showBiometric = biometric,
+            )
+            Spacer(Modifier.height(12.dp))
+            if (vm.hasMasterKey()) {
+                TextButton(onClick = { showMaster = true }) {
+                    Text(Strings.t("lock_forgot_pin"))
                 }
-            },
-            onBack = { if (pin.isNotEmpty()) pin = pin.dropLast(1) },
-        )
-        if (vm.hasMasterKey()) {
-            TextButton(onClick = { showMaster = true }, Modifier.padding(top = 16.dp)) {
-                Text(Strings.t("lock_forgot_pin"))
             }
+            Spacer(Modifier.weight(1f))
         }
     }
 
@@ -114,50 +142,69 @@ fun LockScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun PinPad(modifier: Modifier = Modifier, onDigit: (Int) -> Unit, onBack: () -> Unit) {
+private fun PinPad(
+    onDigit: (Int) -> Unit,
+    onBack: () -> Unit,
+    onBiometric: () -> Unit,
+    showBiometric: Boolean,
+) {
     val cs = MaterialTheme.colorScheme
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         listOf(
             listOf(1, 2, 3),
             listOf(4, 5, 6),
             listOf(7, 8, 9),
         ).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 row.forEach { d ->
+                    PinKey(d.toString(), Modifier.weight(1f)) { onDigit(d) }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                if (showBiometric) {
                     Surface(
                         shape = CircleShape,
-                        color = cs.surfaceVariant,
-                        modifier = Modifier.size(72.dp),
-                        onClick = { onDigit(d) },
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.size(64.dp),
+                        onClick = onBiometric,
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(d.toString(), style = MaterialTheme.typography.headlineSmall, color = cs.onSurface)
+                            Icon(Icons.Default.Fingerprint, contentDescription = Strings.t("security_biometric"), tint = cs.primary)
                         }
                     }
                 }
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            Box(Modifier.size(72.dp))
-            Surface(
-                shape = CircleShape,
-                color = cs.surfaceVariant,
-                modifier = Modifier.size(72.dp),
-                onClick = { onDigit(0) },
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("0", style = MaterialTheme.typography.headlineSmall, color = cs.onSurface)
+            PinKey("0", Modifier.weight(1f)) { onDigit(0) }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.size(64.dp),
+                    onClick = onBack,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = null, tint = cs.onSurfaceVariant)
+                    }
                 }
             }
-            Surface(
-                shape = CircleShape,
-                color = cs.surface,
-                modifier = Modifier.size(72.dp),
-                onClick = onBack,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("⌫", style = MaterialTheme.typography.headlineSmall, color = cs.onSurface)
-                }
+        }
+    }
+}
+
+@Composable
+private fun PinKey(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Surface(
+            shape = CircleShape,
+            color = cs.secondaryContainer,
+            modifier = Modifier.size(64.dp),
+            onClick = onClick,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(label, style = MaterialTheme.typography.headlineMedium, color = cs.onSecondaryContainer)
             }
         }
     }

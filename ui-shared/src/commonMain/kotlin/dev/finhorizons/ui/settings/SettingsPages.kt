@@ -652,7 +652,7 @@ private fun MasterKeyDialog(vm: AppViewModel, onDismiss: () -> Unit, onResult: (
                     if (wrongCurrent) Text(Strings.t("lock_master_bad"), color = MaterialTheme.colorScheme.error)
                 } else {
                     SecretTextField(first, { first = it; mismatch = false }, Strings.t("security_master_new"))
-                    SecretTextField(confirm, { confirm = it; mismatch = false }, Strings.t("security_pin_confirm"), isError = mismatch)
+                    SecretTextField(confirm, { confirm = it; mismatch = false }, Strings.t("security_master_confirm"), isError = mismatch)
                     if (mismatch) Text(Strings.t("security_pin_wrong"), color = MaterialTheme.colorScheme.error)
                 }
             }
