@@ -101,10 +101,6 @@ jobs:
           "sdk.dir=$(($sdk -replace '\\','/'))" | Out-File -Encoding ascii local.properties
           "ANDROID_HOME=$sdk" | Out-File -Encoding ascii -Append $env:GITHUB_ENV
 
-      - name: Install WiX Toolset
-        shell: pwsh
-        run: choco install wixtoolset --version=3.14.1 -y
-
       - uses: actions/cache@v4
         with:
           path: |
