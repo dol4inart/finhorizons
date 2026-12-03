@@ -42,6 +42,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
+import kotlinx.datetime.todayIn
 
 class QuickEntryActivity : FragmentActivity() {
 
