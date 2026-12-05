@@ -20,7 +20,7 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi,
             )
             packageName = "finhorizons"
-            packageVersion = "0.1.0"
+            packageVersion = "0.2.0"
             description = "Financial Horizons — offline personal finance planner"
             vendor = "dol4inart"
             linux {

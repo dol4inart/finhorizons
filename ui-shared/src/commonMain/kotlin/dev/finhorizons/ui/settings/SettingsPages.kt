@@ -259,6 +259,14 @@ fun SettingsSubPage(
                                 trailing = { RadioButton(selected = vm.settings.backupMode == "scheduled", onClick = { vm.saveSettings(vm.settings.copy(backupMode = "scheduled")) }) },
                             )
                         }
+                        if (!vm.platform.hasBackupFolder()) {
+                            Text(
+                                Strings.t("backup_folder_required"),
+                                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                         FhDivider()
                         FhSettingsRow(
                             headline = Strings.t("backup_folder"),
