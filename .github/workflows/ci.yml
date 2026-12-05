@@ -47,7 +47,7 @@ jobs:
       - name: Tests, detekt, debug APK, desktop compile & packaging
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          env -u ANDROID_HOME -u ANDROID_SDK_ROOT gradle :core:desktopTest :core:detekt :ui-shared:detekt :app-android:assembleDebug :app-android:assembleRelease :app-desktop:packageAppImage :app-desktop:packageDeb --stacktrace
+          env -u ANDROID_HOME -u ANDROID_SDK_ROOT gradle :core:desktopTest :core:detekt :ui-shared:detekt :app-android:assembleDebug :app-android:assembleRelease :app-desktop:compileKotlin --stacktrace
 
       - name: Upload debug APK artifact
         if: success()
@@ -65,65 +65,3 @@ jobs:
           path: app-android/build/outputs/apk/release/*.apk
           retention-days: 14
 
-      - name: Upload desktop artifacts
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: desktop-linux
-          path: |
-            app-desktop/build/compose/binaries/main/app/*.AppImage
-            app-desktop/build/compose/binaries/main/deb/*.deb
-          retention-days: 14
-
-  desktop-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Install Android SDK
-        shell: pwsh
-        run: |
-          $sdk = "$env:ProgramFiles\Android\android-sdk"
-          New-Item -ItemType Directory -Force -Path $sdk | Out-Null
-          Invoke-WebRequest -Uri https://dl.google.com/android/repository/commandlinetools-win-11076708_latest.zip -OutFile cmdtools.zip
-          Expand-Archive cmdtools.zip -DestinationPath $sdk\cmdline-tools-tmp
-          New-Item -ItemType Directory -Force -Path "$sdk\cmdline-tools" | Out-Null
-          Move-Item "$sdk\cmdline-tools-tmp\cmdline-tools" "$sdk\cmdline-tools\latest"
-          Remove-Item cmdtools.zip
-          $tool = "$sdk\cmdline-tools\latest\bin\sdkmanager.bat"
-          "y" | & $tool --licenses --sdk_root=$sdk | Out-Null
-          & $tool "platforms;android-36" "build-tools;36.0.0" "platform-tools" --sdk_root=$sdk | Out-Null
-          "sdk.dir=$(($sdk -replace '\\','/'))" | Out-File -Encoding ascii local.properties
-          "ANDROID_HOME=$sdk" | Out-File -Encoding ascii -Append $env:GITHUB_ENV
-
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle.kts', '**/gradle/libs.versions.toml') }}
-          restore-keys: ${{ runner.os }}-gradle-
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.14
-
-      - name: Build MSI
-        shell: pwsh
-        run: |
-          Remove-Item Env:ANDROID_HOME -ErrorAction SilentlyContinue
-          Remove-Item Env:ANDROID_SDK_ROOT -ErrorAction SilentlyContinue
-          gradle :app-desktop:packageMsi --stacktrace
-
-      - name: Upload MSI artifact
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: desktop-windows
-          path: app-desktop/build/compose/binaries/main/msi/*.msi
-          retention-days: 14

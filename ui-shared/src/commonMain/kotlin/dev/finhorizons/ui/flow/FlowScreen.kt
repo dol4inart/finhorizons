@@ -239,18 +239,29 @@ private fun DaysView(
                     color = cs.secondaryContainer,
                     contentPadding = PaddingValues(12.dp),
                 ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("${Strings.t("proposals_title")}: ${proposals.size}", color = cs.onSecondaryContainer, style = MaterialTheme.typography.titleSmall)
-                        Row {
-                            TextButton(onClick = { proposals.forEach { (rule, date) -> vm.confirmProposal(rule, date) } }) {
-                                Text(Strings.t("confirm_all"), color = cs.onSecondaryContainer)
-                            }
-                            TextButton(onClick = onHideProposals) { Text(Strings.t("hide"), color = cs.onSecondaryContainer) }
-                        }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${Strings.t("proposals_title")}: ${proposals.size}",
+                            Modifier.weight(1f),
+                            color = cs.onSecondaryContainer,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        TextButton(onClick = onHideProposals) { Text(Strings.t("hide"), color = cs.onSecondaryContainer) }
+                    }
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = { proposals.forEach { (rule, date) -> vm.confirmProposal(rule, date) } },
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    ) {
+                        Text(Strings.t("confirm_all"))
                     }
                     proposals.take(10).forEach { (rule, date) ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${RuFormats.formatDate(date)} — ${rule.name} ${vm.money(rule.amountK)}", color = cs.onSecondaryContainer, style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "${RuFormats.formatDate(date)} — ${rule.name} ${vm.money(rule.amountK)}",
+                                Modifier.weight(1f),
+                                color = cs.onSecondaryContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                             TextButton(onClick = { vm.confirmProposal(rule, date) }) { Text(Strings.t("confirm"), color = cs.onSecondaryContainer) }
                         }
                     }

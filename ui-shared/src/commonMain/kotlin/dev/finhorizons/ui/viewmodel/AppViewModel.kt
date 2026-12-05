@@ -71,6 +71,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     var securityPinSet by mutableStateOf(false)
         private set
     var securityBiometric by mutableStateOf(false)
+    var securityLockTimeout by mutableStateOf(0)
         private set
     var unlocked by mutableStateOf(false)
         private set
@@ -97,6 +98,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     fun refreshSecurity() {
         securityPinSet = !repo.meta("security_pin_hash").isNullOrBlank()
         securityBiometric = repo.meta("security_biometric") == "1"
+        securityLockTimeout = repo.meta("security_lock_timeout")?.toIntOrNull() ?: 0
     }
 
     fun checkPin(pin: String): Boolean {
@@ -167,10 +169,11 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     private fun nowMillis(): Long =
         kotlin.time.Clock.System.now().toEpochMilliseconds()
 
-    fun lockTimeoutSeconds(): Int = repo.meta("security_lock_timeout")?.toIntOrNull() ?: 0
+    fun lockTimeoutSeconds(): Int = securityLockTimeout
 
     fun setLockTimeout(seconds: Int) {
         repo.setMeta("security_lock_timeout", seconds.toString())
+        securityLockTimeout = seconds
     }
 
     fun noteBackground() {
