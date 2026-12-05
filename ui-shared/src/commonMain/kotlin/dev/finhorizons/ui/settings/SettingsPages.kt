@@ -211,6 +211,32 @@ fun SettingsSubPage(
                                 trailing = { Switch(checked = vm.securityBiometric, onCheckedChange = { vm.setBiometricEnabled(it) }) },
                             )
                         }
+                        if (vm.securityPinSet) {
+                            FhDivider()
+                            Text(
+                                Strings.t("security_lock_timeout"),
+                                Modifier.padding(start = 16.dp, top = 6.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            listOf(
+                                0 to "security_lock_instant",
+                                60 to "security_lock_min_1",
+                                300 to "security_lock_min_5",
+                                -1 to "security_lock_recents",
+                            ).forEach { (seconds, key) ->
+                                FhSettingsRow(
+                                    headline = Strings.t(key),
+                                    onClick = { vm.setLockTimeout(seconds) },
+                                    trailing = {
+                                        RadioButton(
+                                            selected = vm.lockTimeoutSeconds() == seconds,
+                                            onClick = { vm.setLockTimeout(seconds) },
+                                        )
+                                    },
+                                )
+                            }
+                        }
                         FhDivider()
                         FhSettingsRow(
                             headline = Strings.t("security_master"),

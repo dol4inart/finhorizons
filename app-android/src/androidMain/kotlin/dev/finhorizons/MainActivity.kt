@@ -83,6 +83,7 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         applyHighRefreshRate()
+        UiBackState.onResume?.invoke()
     }
 
     override fun onStop() {

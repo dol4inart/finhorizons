@@ -79,12 +79,23 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
                 platform.cancelScheduledBackups()
             }
         }
+        val lifecycleScope = rememberCoroutineScope()
         DisposableEffect(vm) {
             UiBackState.onExit = {
                 vm.onAppExit()
-                if (vm.securityPinSet) vm.lockNow()
+                if (vm.securityPinSet && vm.lockTimeoutSeconds() == 0) vm.lockNow()
+                vm.noteBackground()
             }
-            onDispose { }
+            UiBackState.onResume = {
+                vm.onAppResume()
+                lifecycleScope.launch {
+                    withContext(Dispatchers.Default) { vm.reloadIfUnlocked() }
+                }
+            }
+            onDispose {
+                UiBackState.onExit = null
+                UiBackState.onResume = null
+            }
         }
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()

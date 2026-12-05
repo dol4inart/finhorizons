@@ -161,6 +161,36 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         unlocked = false
     }
 
+    private var backgroundedAtMs: Long = 0L
+
+    @OptIn(kotlin.time.ExperimentalTime::class)
+    private fun nowMillis(): Long =
+        kotlin.time.Clock.System.now().toEpochMilliseconds()
+
+    fun lockTimeoutSeconds(): Int = repo.meta("security_lock_timeout")?.toIntOrNull() ?: 0
+
+    fun setLockTimeout(seconds: Int) {
+        repo.setMeta("security_lock_timeout", seconds.toString())
+    }
+
+    fun noteBackground() {
+        backgroundedAtMs = nowMillis()
+    }
+
+    fun onAppResume() {
+        val timeout = lockTimeoutSeconds()
+        if (securityPinSet && unlocked && timeout >= 0 &&
+            nowMillis() - backgroundedAtMs > timeout * 1000L
+        ) {
+            unlocked = false
+        }
+    }
+
+    fun reloadIfUnlocked() {
+        if (!unlocked) return
+        reload()
+    }
+
     fun unlock() {
         unlocked = true
     }
