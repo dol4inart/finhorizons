@@ -31,7 +31,7 @@ class CoreRepository(private val db: AppDatabase) {
         startBalanceK = meta("start_balance")?.let { Money.parseRu(it) } ?: 0L,
         periodStart = meta("period_start")?.let { RuFormats.parseDate(it) } ?: LocalDate(2000, 1, 1),
         startNote = meta("start_note") ?: "",
-        theme = meta("ui_theme") ?: "light",
+        theme = meta("ui_theme") ?: "auto",
         highlightFact = meta("hl_fact") == "1",
         appVersion = meta("app_last_version") ?: "",
         dynamicColor = meta("dynamic_color") != "0",

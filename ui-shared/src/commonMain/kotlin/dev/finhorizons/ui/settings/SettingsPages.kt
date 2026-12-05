@@ -45,6 +45,7 @@ import dev.finhorizons.core.model.Money
 import dev.finhorizons.core.model.RecurringPeriod
 import dev.finhorizons.core.model.RecurringRule
 import dev.finhorizons.ui.components.FhAlertDialog
+import dev.finhorizons.ui.components.FhDateField
 import dev.finhorizons.ui.components.FhCard
 import dev.finhorizons.ui.components.FhChevron
 import dev.finhorizons.ui.components.FhDivider
@@ -107,13 +108,12 @@ fun SettingsSubPage(
                 item {
                     FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
                         var horizonText by remember { mutableStateOf(vm.settings.horizonEnd?.let { RuFormats.formatDate(it) } ?: "") }
-                        OutlinedTextField(
+                        FhDateField(
                             horizonText,
                             { horizonText = it },
-                            label = { Text(Strings.t("settings_horizon")) },
+                            Strings.t("settings_horizon"),
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
                             supportingText = { Text(if (vm.settings.horizonEnd == null) Strings.t("settings_horizon_none") else "") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
                         )
                         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { vm.setHorizonEnd(RuFormats.parseDate(horizonText)) }) { Text(Strings.t("save")) }
@@ -589,7 +589,7 @@ private fun CheckDialog(vm: AppViewModel, check: CheckPoint?, onDismiss: () -> U
         title = { Text(if (check == null) Strings.t("add_check") else Strings.t("edit_entry")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(date, { date = it }, label = { Text(Strings.t("date")) }, singleLine = true)
+                FhDateField(date, { date = it }, Strings.t("date"), Modifier.fillMaxWidth())
                 OutlinedTextField(title, { title = it }, label = { Text(Strings.t("title")) }, singleLine = true)
                 OutlinedTextField(note, { note = it }, label = { Text(Strings.t("note")) })
             }
@@ -640,7 +640,7 @@ private fun RuleDialog(vm: AppViewModel, rule: RecurringRule?, onDismiss: () -> 
                     }
                 }
                 OutlinedTextField(everyN, { everyN = it }, label = { Text(Strings.t("every_n")) }, singleLine = true)
-                OutlinedTextField(start, { start = it }, label = { Text(Strings.t("start_date")) }, singleLine = true)
+                FhDateField(start, { start = it }, Strings.t("start_date"), Modifier.fillMaxWidth())
                 OutlinedTextField(note, { note = it }, label = { Text(Strings.t("note")) })
             }
         },

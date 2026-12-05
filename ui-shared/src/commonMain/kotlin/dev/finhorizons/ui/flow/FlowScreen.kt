@@ -50,6 +50,7 @@ import dev.finhorizons.core.model.ArticleKind
 import dev.finhorizons.core.model.EntryView
 import dev.finhorizons.core.model.Money
 import dev.finhorizons.ui.components.FhAlertDialog
+import dev.finhorizons.ui.components.FhDateField
 import dev.finhorizons.ui.components.FhCard
 import dev.finhorizons.ui.components.FhSectionHeader
 import dev.finhorizons.ui.strings.Strings
@@ -501,7 +502,7 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
         title = { Text(if (existing == null) Strings.t("add_entry") else Strings.t("edit_entry")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = dateText, onValueChange = { dateText = it }, label = { Text(Strings.t("date")) }, singleLine = true)
+                FhDateField(dateText, { dateText = it }, Strings.t("date"), Modifier.fillMaxWidth())
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(Strings.t("name")) }, singleLine = true)
                 ExposedDropdownMenuBox(expanded = articleExpanded, onExpandedChange = { articleExpanded = it }) {
                     OutlinedTextField(
@@ -591,12 +592,7 @@ private fun HorizonExtendDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                         }) { Text("+$n") }
                     }
                 }
-                OutlinedTextField(
-                    text,
-                    { text = it },
-                    label = { Text(Strings.t("date")) },
-                    singleLine = true,
-                )
+                FhDateField(text, { text = it }, Strings.t("date"), Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
@@ -677,7 +673,7 @@ fun WhatIfDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(Strings.t("what_if_hint"), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(value = dateText, onValueChange = { dateText = it }, label = { Text(Strings.t("date")) }, singleLine = true)
+                FhDateField(dateText, { dateText = it }, Strings.t("date"), Modifier.fillMaxWidth())
                 OutlinedTextField(value = amountText, onValueChange = { amountText = it }, label = { Text("± ₽") }, singleLine = true)
                 TextButton(onClick = {
                     val d = RuFormats.parseDate(dateText) ?: vm.today()

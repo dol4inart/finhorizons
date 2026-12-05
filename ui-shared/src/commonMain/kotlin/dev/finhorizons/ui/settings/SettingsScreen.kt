@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.model.Money
 import dev.finhorizons.ui.components.FhAlertDialog
+import dev.finhorizons.ui.components.FhDateField
 import dev.finhorizons.ui.components.FhCard
 import dev.finhorizons.ui.components.FhChevron
 import dev.finhorizons.ui.components.FhDivider
@@ -168,7 +169,7 @@ private fun StartDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(balance, { balance = it }, label = { Text("${Strings.t("start_balance")}, ₽") }, singleLine = true)
-                OutlinedTextField(date, { date = it }, label = { Text(Strings.t("start_date")) }, singleLine = true)
+                FhDateField(date, { date = it }, Strings.t("start_date"), Modifier.fillMaxWidth())
                 OutlinedTextField(note, { note = it }, label = { Text(Strings.t("start_note")) })
             }
         },

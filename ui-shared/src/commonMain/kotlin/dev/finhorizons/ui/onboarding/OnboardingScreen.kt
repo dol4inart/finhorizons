@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.ui.components.FhCard
+import dev.finhorizons.ui.components.FhDateField
 import dev.finhorizons.ui.settings.ImportMasterScreen
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.viewmodel.AppViewModel
@@ -127,13 +128,12 @@ fun OnboardingScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                     val defaultEnd = vm.today().plus(6, DateTimeUnit.MONTH)
                     var horizonText by remember { mutableStateOf(RuFormats.formatDate(defaultEnd)) }
                     var seed by remember { mutableStateOf(true) }
-                    OutlinedTextField(
+                    FhDateField(
                         horizonText,
                         { horizonText = it },
-                        label = { Text(Strings.t("onboarding_horizon")) },
+                        Strings.t("onboarding_horizon"),
+                        Modifier.fillMaxWidth(),
                         supportingText = { Text(Strings.t("onboarding_horizon_hint")) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = seed, onCheckedChange = { seed = it })
