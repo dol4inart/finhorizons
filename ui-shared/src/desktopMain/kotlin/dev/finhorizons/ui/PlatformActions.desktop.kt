@@ -103,4 +103,6 @@ actual class PlatformActions(
 
     actual fun quickWidgetSupported(): Boolean = false
 
+    actual fun writeArchiveFiles(xlsxBytes: ByteArray): Boolean = false
+
 }

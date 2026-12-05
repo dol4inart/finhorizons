@@ -106,4 +106,5 @@ data class Settings(
     val quickOpenAfter: Boolean = false,
     val quickArticleIncome: String = "",
     val quickArticleExpense: String = "",
+    val horizonEnd: LocalDate? = null,
 )

@@ -19,4 +19,5 @@ expect class PlatformActions {
     fun biometricAvailable(): Boolean
     fun authenticateBiometric(onResult: (Boolean) -> Unit)
     fun quickWidgetSupported(): Boolean
+    fun writeArchiveFiles(xlsxBytes: ByteArray): Boolean
 }

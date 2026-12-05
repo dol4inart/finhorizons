@@ -46,6 +46,7 @@ class CoreRepository(private val db: AppDatabase) {
         quickOpenAfter = meta("quick_open_after") == "1",
         quickArticleIncome = meta("quick_article_income") ?: "",
         quickArticleExpense = meta("quick_article_expense") ?: "",
+        horizonEnd = meta("horizon_end")?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
     )
 
     fun saveSettings(settings: Settings) {
@@ -66,6 +67,7 @@ class CoreRepository(private val db: AppDatabase) {
         setMeta("quick_open_after", if (settings.quickOpenAfter) "1" else "0")
         setMeta("quick_article_income", settings.quickArticleIncome)
         setMeta("quick_article_expense", settings.quickArticleExpense)
+        setMeta("horizon_end", settings.horizonEnd?.toString() ?: "")
     }
 
     fun articles(): List<Article> = queries.selectAllArticles().executeAsList().map { it.toArticle() }
@@ -159,6 +161,10 @@ class CoreRepository(private val db: AppDatabase) {
     }
 
     fun deleteArticle(id: Long) = queries.deleteArticle(id)
+
+    fun clearEntries() {
+        db.entryQueries.deleteAllEntries()
+    }
 
     fun nextSortOrder(date: LocalDate): Double =
         (queries.maxSortOrderOnDate(date.toString()).executeAsOne() + 1.0)

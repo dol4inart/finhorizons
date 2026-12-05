@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.repo.CoreRepository
 import dev.finhorizons.ui.flow.FlowScreen
+import dev.finhorizons.ui.onboarding.OnboardingScreen
 import dev.finhorizons.ui.pillow.PillowScreen
 import dev.finhorizons.ui.settings.SettingsScreen
 import dev.finhorizons.ui.security.LockScreen
@@ -66,6 +67,10 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
             return@FinHorizonsTheme
         }
         val vm = currentVm
+        if (!vm.onboardingDone) {
+            OnboardingScreen(vm, Modifier.fillMaxSize())
+            return@FinHorizonsTheme
+        }
         if (vm.securityPinSet && !vm.unlocked) {
             FinHorizonsTheme(vm.settings.theme, vm.settings.dynamicColor) {
                 LockScreen(vm, Modifier.fillMaxSize())

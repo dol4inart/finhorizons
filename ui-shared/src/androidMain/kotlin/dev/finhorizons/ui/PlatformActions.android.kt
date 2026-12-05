@@ -144,4 +144,7 @@ actual class PlatformActions(
 
     actual fun quickWidgetSupported(): Boolean = true
 
+    actual fun writeArchiveFiles(xlsxBytes: ByteArray): Boolean =
+        dev.finhorizons.ui.backup.AndroidBackups.writeArchiveFiles(activity, xlsxBytes)
+
 }

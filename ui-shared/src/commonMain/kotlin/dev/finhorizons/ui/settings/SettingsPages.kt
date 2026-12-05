@@ -106,6 +106,23 @@ fun SettingsSubPage(
                 item { FhSectionHeader(Strings.t("section_flow_appearance")) }
                 item {
                     FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        var horizonText by remember { mutableStateOf(vm.settings.horizonEnd?.let { RuFormats.formatDate(it) } ?: "") }
+                        OutlinedTextField(
+                            horizonText,
+                            { horizonText = it },
+                            label = { Text(Strings.t("settings_horizon")) },
+                            supportingText = { Text(if (vm.settings.horizonEnd == null) Strings.t("settings_horizon_none") else "") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                        )
+                        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { vm.setHorizonEnd(RuFormats.parseDate(horizonText)) }) { Text(Strings.t("save")) }
+                            TextButton(onClick = { horizonText = ""; vm.setHorizonEnd(null) }) { Text(Strings.t("delete")) }
+                        }
+                    }
+                }
+                item {
+                    FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
                         FhSettingsRow(
                             headline = Strings.t("highlight_fact"),
                             trailing = { Switch(checked = vm.settings.highlightFact, onCheckedChange = { vm.saveSettings(vm.settings.copy(highlightFact = it)) }) },

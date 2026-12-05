@@ -230,7 +230,45 @@ private fun DaysView(
         if (target == -1) target = index - 1
         if (target >= 0) listState.scrollToItem(target)
     }
+    var showExtendDialog by remember { mutableStateOf(false) }
+    var showArchiveDialog by remember { mutableStateOf(false) }
+    var archiveMessage by remember { mutableStateOf<String?>(null) }
+    if (showExtendDialog) HorizonExtendDialog(vm, onDismiss = { showExtendDialog = false })
+    if (showArchiveDialog) HorizonArchiveDialog(
+        vm,
+        onDone = { msg -> archiveMessage = msg },
+        onDismiss = { showArchiveDialog = false },
+    )
+    archiveMessage?.let { msg ->
+        FhAlertDialog(
+            onDismissRequest = { archiveMessage = null },
+            title = { Text(Strings.t("horizon_archive_title")) },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { archiveMessage = null }) { Text("OK") } },
+        )
+    }
     LazyColumn(Modifier.fillMaxSize(), state = listState) {
+        if (vm.horizonReached()) {
+            item(key = "horizon-edge") {
+                val cs = MaterialTheme.colorScheme
+                FhCard(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    color = cs.tertiaryContainer,
+                    contentPadding = PaddingValues(12.dp),
+                ) {
+                    Text(Strings.t("horizon_reached_title"), color = cs.onTertiaryContainer, style = MaterialTheme.typography.titleSmall)
+                    Text(Strings.t("horizon_reached_text"), color = cs.onTertiaryContainer, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                        FilledTonalButton(onClick = { showExtendDialog = true }, modifier = Modifier.weight(1f)) {
+                            Text(Strings.t("horizon_continue"))
+                        }
+                        OutlinedButton(onClick = { showArchiveDialog = true }, modifier = Modifier.weight(1f)) {
+                            Text(Strings.t("horizon_archive"))
+                        }
+                    }
+                }
+            }
+        }
         if (proposals.isNotEmpty() && proposalsVisible) {
             item(key = "proposals") {
                 val cs = MaterialTheme.colorScheme
@@ -535,6 +573,68 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
 }
 
 @Composable
+@Composable
+private fun HorizonExtendDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    FhAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.t("horizon_extend_title")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(Strings.t("horizon_extend_hint"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(3, 6, 12).forEach { n ->
+                        FilledTonalButton(onClick = {
+                            vm.extendHorizon(n)
+                            onDismiss()
+                        }) { Text("+$n") }
+                    }
+                }
+                OutlinedTextField(
+                    text,
+                    { text = it },
+                    label = { Text(Strings.t("date")) },
+                    singleLine = true,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val date = RuFormats.parseDate(text)
+                if (date != null) {
+                    vm.setHorizonEnd(date)
+                    onDismiss()
+                }
+            }) { Text(Strings.t("save")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
+    )
+}
+
+@Composable
+private fun HorizonArchiveDialog(vm: AppViewModel, onDone: (String) -> Unit, onDismiss: () -> Unit) {
+    FhAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.t("horizon_archive_title")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(Strings.t("horizon_archive_text"))
+                if (!vm.platform.hasBackupFolder()) {
+                    Text(Strings.t("horizon_archive_no_folder"), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val ok = vm.archiveHorizon()
+                onDismiss()
+                onDone(if (ok) Strings.t("horizon_archived") else Strings.t("horizon_archive_no_folder"))
+            }) { Text(Strings.t("horizon_archive_confirm")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
+    )
+}
+
 fun FactDialog(vm: AppViewModel, view: EntryView, onDismiss: () -> Unit) {
     var factText by remember { mutableStateOf(view.entry.factK?.let { Money.formatRu(it) } ?: "") }
     FhAlertDialog(

@@ -72,6 +72,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         private set
     var securityBiometric by mutableStateOf(false)
     var securityLockTimeout by mutableStateOf(0)
+    var onboardingDone by mutableStateOf(true)
         private set
     var unlocked by mutableStateOf(false)
         private set
@@ -194,6 +195,83 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         reload()
     }
 
+    private fun extendMonths(list: List<MonthSummary>): List<MonthSummary> {
+        val end = settings.horizonEnd ?: return list
+        if (list.isEmpty()) return list
+        val result = list.toMutableList()
+        val last = result.last()
+        val parts = last.month.split("-")
+        var y = parts[0].toInt()
+        var m = parts[1].toInt()
+        var endPlan = last.endPlanK
+        var endEff = last.endEffK
+        while (true) {
+            m += 1
+            if (m == 13) { m = 1; y += 1 }
+            val key = "%04d-%02d".format(y, m)
+            if (kotlinx.datetime.LocalDate(y, m, 1) > end) break
+            result += MonthSummary(key, 0, 0, 0, 0, endPlan, endEff, null, null)
+        }
+        return result
+    }
+
+    fun setHorizonEnd(date: kotlinx.datetime.LocalDate?) {
+        saveSettings(settings.copy(horizonEnd = date))
+        reload()
+    }
+
+    fun horizonReached(): Boolean {
+        val end = settings.horizonEnd ?: return false
+        return today() >= end
+    }
+
+    fun extendHorizon(months: Int) {
+        val base = maxOf(today(), settings.horizonEnd ?: today())
+        saveSettings(settings.copy(horizonEnd = base.plus(months.toLong(), DateTimeUnit.MONTH)))
+        reload()
+    }
+
+    fun completeOnboarding() {
+        repo.setMeta("onboarding_done", "1")
+        onboardingDone = true
+    }
+
+    fun seedBasicArticles() {
+        val defaults = listOf(
+            "Зарплата" to ArticleKind.INCOME,
+            "Прочие доходы" to ArticleKind.INCOME,
+            "Продукты" to ArticleKind.EXPENSE,
+            "Транспорт" to ArticleKind.EXPENSE,
+            "Жильё" to ArticleKind.EXPENSE,
+            "Связь" to ArticleKind.EXPENSE,
+            "Развлечения" to ArticleKind.EXPENSE,
+            "Здоровье" to ArticleKind.EXPENSE,
+            "Прочие расходы" to ArticleKind.EXPENSE,
+        )
+        defaults.forEach { (name, kind) ->
+            repo.ensureArticle(name, if (kind == ArticleKind.INCOME) 1L else -1L)
+        }
+        reload()
+    }
+
+    fun archiveHorizon(): Boolean {
+        val end = settings.horizonEnd ?: return false
+        val exported = platform.writeArchiveFiles(exportXlsxBytes())
+        if (!exported) return false
+        val balance = startK + entries.toList().filter { it.entry.date <= end }
+            .sumOf { FinanceEngine.effectiveK(it.entry) }
+        repo.clearEntries()
+        saveSettings(
+            settings.copy(
+                startBalanceK = balance,
+                periodStart = end,
+                horizonEnd = end.plus(6, DateTimeUnit.MONTH),
+            ),
+        )
+        reload()
+        return true
+    }
+
     fun unlock() {
         unlocked = true
     }
@@ -208,6 +286,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     fun reload() {
         settings = repo.settings()
+        onboardingDone = repo.meta("onboarding_done") == "1"
         pillowBalance = repo.pillowBalanceK()
         pillowStartK = repo.pillowStartK()
         entries.clear()
@@ -223,6 +302,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         val tl = FinanceEngine.timeline(startK, entryList)
         balanceByEntryId = tl.associate { it.entry.id to (it.balancePlanK to it.balanceEffK) }
         months = FinanceEngine.monthSummaries(startK, entryList)
+        months = extendMonths(months)
         monthFactSums = entries.groupBy { RuFormats.monthKey(it.entry.date) }.mapValues { (_, list) ->
             val inc = list.sumOf { it.entry.factK?.takeIf { f -> f > 0 } ?: 0L }
             val exp = list.sumOf { it.entry.factK?.takeIf { f -> f < 0 }?.let { -it } ?: 0L }
@@ -385,7 +465,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     private fun computeProposals(): List<Pair<RecurringRule, LocalDate>> {
         val today = today()
-        val horizonEnd = entries.maxOfOrNull { it.entry.date } ?: today
+        val horizonEnd = settings.horizonEnd ?: entries.maxOfOrNull { it.entry.date } ?: today
         val from = maxOf(today, entries.minOfOrNull { it.entry.date } ?: today)
         val existingKeys = entries.map { it.entry.date.toString() + "|" + it.articleName.trim().lowercase() }.toSet()
         return recurring.flatMap { rule ->

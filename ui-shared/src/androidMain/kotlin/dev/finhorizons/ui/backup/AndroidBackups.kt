@@ -35,6 +35,36 @@ object AndroidBackups {
         return backupToTree(context, tree, dbPath, keepCopies, keepDays)
     }
 
+
+    fun writeArchiveFiles(context: Context, xlsxBytes: ByteArray): Boolean {
+        val tree = treeUri(context) ?: return false
+        val resolver = context.contentResolver
+        val rootDocId = DocumentsContract.getTreeDocumentId(tree)
+        val dir = DocumentsContract.buildDocumentUriUsingTree(tree, rootDocId)
+        val ts = AutoBackup.timestampName()
+
+        fun write(name: String, mime: String, bytes: ByteArray): Boolean = try {
+            val doc = DocumentsContract.createDocument(resolver, dir, mime, name) ?: return false
+            val ok = resolver.openOutputStream(doc)?.use { it.write(bytes) } != null
+            if (!ok) DocumentsContract.deleteDocument(resolver, doc)
+            ok
+        } catch (e: Exception) {
+            false
+        }
+
+        val okXlsx = write(
+            "finhorizons-archive-$ts.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            xlsxBytes,
+        )
+        val dbPath = context.getDatabasePath(AndroidDatabaseFactory.DEFAULT_NAME).absolutePath
+        val okDb = try {
+            write("finhorizons-archive-$ts.sqlite", "application/x-sqlite3", File(dbPath).readBytes())
+        } catch (e: Exception) {
+            false
+        }
+        return okXlsx && okDb
+    }
     private fun childrenUri(tree: Uri): Uri {
         val docId = DocumentsContract.getTreeDocumentId(tree)
         return DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
