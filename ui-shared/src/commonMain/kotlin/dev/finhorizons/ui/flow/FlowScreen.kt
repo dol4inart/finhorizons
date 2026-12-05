@@ -22,11 +22,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -573,7 +575,6 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
 }
 
 @Composable
-@Composable
 private fun HorizonExtendDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
     FhAlertDialog(
@@ -635,6 +636,7 @@ private fun HorizonArchiveDialog(vm: AppViewModel, onDone: (String) -> Unit, onD
     )
 }
 
+@Composable
 fun FactDialog(vm: AppViewModel, view: EntryView, onDismiss: () -> Unit) {
     var factText by remember { mutableStateOf(view.entry.factK?.let { Money.formatRu(it) } ?: "") }
     FhAlertDialog(
