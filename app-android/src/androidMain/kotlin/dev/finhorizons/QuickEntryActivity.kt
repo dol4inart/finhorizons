@@ -69,6 +69,7 @@ class QuickEntryActivity : FragmentActivity() {
         val platform = PlatformActions(this, AndroidDatabaseFactory.DEFAULT_NAME, defaultBackupDir())
         val repo = runBlocking { platform.initialRepoAsync() }
         vm = AppViewModel(repo, platform)
+        runBlocking { vm.loadInitial() }
         val today = kotlin.time.Clock.System.todayIn(kotlinx.datetime.TimeZone.currentSystemDefault())
         val days = vm.settings.quickDays.coerceIn(1, 30)
         val upcoming = repo.entriesBetween(today, today.plus(days, DateTimeUnit.DAY))

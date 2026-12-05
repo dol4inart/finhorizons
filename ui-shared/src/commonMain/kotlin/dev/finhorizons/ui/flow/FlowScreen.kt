@@ -539,7 +539,13 @@ fun FactDialog(vm: AppViewModel, view: EntryView, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                vm.setFact(view.entry.id, Money.parseRu(factText))
+                val parsed = Money.parseRu(factText)
+                val signed = if (view.articleKind == ArticleKind.INCOME) {
+                    parsed?.let { kotlin.math.abs(it) }
+                } else {
+                    parsed?.let { -kotlin.math.abs(it) }
+                }
+                vm.setFact(view.entry.id, signed)
                 onDismiss()
             }) { Text(Strings.t("save")) }
         },

@@ -31,15 +31,8 @@ object AndroidBackups {
 
     fun backupNow(context: Context, keepCopies: Int, keepDays: Int): Boolean {
         val dbPath = context.getDatabasePath(AndroidDatabaseFactory.DEFAULT_NAME).absolutePath
-        val tree = treeUri(context)
-        return if (tree != null) {
-            backupToTree(context, tree, dbPath, keepCopies, keepDays)
-        } else {
-            val dir = backupDir(context).absolutePath
-            val ok = AutoBackup.snapshot(dbPath, dir) != null
-            if (ok) AutoBackup.prune(dir, keepCopies, keepDays)
-            ok
-        }
+        val tree = treeUri(context) ?: return false
+        return backupToTree(context, tree, dbPath, keepCopies, keepDays)
     }
 
     private fun childrenUri(tree: Uri): Uri {
