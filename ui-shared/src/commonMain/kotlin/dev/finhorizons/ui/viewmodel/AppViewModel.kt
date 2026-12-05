@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import dev.finhorizons.core.db.DatabaseOpener
 import dev.finhorizons.core.db.PlatformFiles
 import dev.finhorizons.core.finance.FinanceEngine
+import dev.finhorizons.core.finance.MonthSummary
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.io.ExportService
 import dev.finhorizons.core.io.ImportAction

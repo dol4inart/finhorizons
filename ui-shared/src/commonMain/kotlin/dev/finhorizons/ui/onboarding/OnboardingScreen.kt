@@ -103,7 +103,7 @@ fun OnboardingScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                                 if (ok) {
                                     vm.completeOnboarding()
                                 } else {
-                                    snackbar.launch { snackbar.showSnackbar(Strings.t("import_db_bad")) }
+                                    snackbar.showSnackbar(Strings.t("import_db_bad"))
                                 }
                             }
                         },
