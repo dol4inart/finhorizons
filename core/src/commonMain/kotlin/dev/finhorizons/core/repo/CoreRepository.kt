@@ -163,7 +163,7 @@ class CoreRepository(private val db: AppDatabase) {
     fun deleteArticle(id: Long) = queries.deleteArticle(id)
 
     fun clearEntries() {
-        db.entryQueries.deleteAllEntries()
+        queries.deleteAllEntries()
     }
 
     fun nextSortOrder(date: LocalDate): Double =
