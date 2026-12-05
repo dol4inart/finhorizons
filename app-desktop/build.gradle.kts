@@ -23,6 +23,7 @@ compose.desktop {
             packageVersion = "0.2.0"
             description = "Financial Horizons — offline personal finance planner"
             vendor = "dol4inart"
+            modules("java.sql")
             linux {
                 iconFile.set(project.file("icons/finhorizons.png"))
                 menuGroup = "Finance"
