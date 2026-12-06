@@ -111,6 +111,9 @@ UPDATE entries SET fact = :fact WHERE id = :id;
 deleteEntry:
 DELETE FROM entries WHERE id = :id;
 
+deleteAllEntries:
+DELETE FROM entries;
+
 maxSortOrderOnDate:
 SELECT COALESCE(MAX(sort_order), 0) FROM entries WHERE date = :date;
 

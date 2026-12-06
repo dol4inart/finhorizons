@@ -8,7 +8,7 @@ import android.util.Log
 import android.view.Choreographer
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.core.view.ViewCompat
@@ -20,7 +20,7 @@ import dev.finhorizons.ui.FinHorizonsApp
 import dev.finhorizons.ui.PlatformActions
 import dev.finhorizons.ui.UiBackState
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private var lastBackMs = 0L
 
     private val backCallback = object : OnBackPressedCallback(true) {
@@ -83,6 +83,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         applyHighRefreshRate()
+        UiBackState.onResume?.invoke()
+    }
+
+    override fun onStop() {
+        UiBackState.onExit?.invoke()
+        super.onStop()
     }
 
     override fun onDestroy() {

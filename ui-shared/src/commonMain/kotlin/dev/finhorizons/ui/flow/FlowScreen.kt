@@ -22,11 +22,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -48,6 +50,7 @@ import dev.finhorizons.core.model.ArticleKind
 import dev.finhorizons.core.model.EntryView
 import dev.finhorizons.core.model.Money
 import dev.finhorizons.ui.components.FhAlertDialog
+import dev.finhorizons.ui.components.FhDateField
 import dev.finhorizons.ui.components.FhCard
 import dev.finhorizons.ui.components.FhSectionHeader
 import dev.finhorizons.ui.strings.Strings
@@ -100,7 +103,7 @@ fun FlowScreen(
     var editor by remember { mutableStateOf<EntryEditorState?>(null) }
     var factFor by remember { mutableStateOf<EntryView?>(null) }
     var whatIfOpen by remember { mutableStateOf(false) }
-    var proposalsVisible by remember { mutableStateOf(true) }
+    var proposalsVisible by remember(vm.settings.horizonEnd) { mutableStateOf(true) }
 
     val today = vm.today()
     val entriesSnapshot = vm.entries.toList()
@@ -230,7 +233,45 @@ private fun DaysView(
         if (target == -1) target = index - 1
         if (target >= 0) listState.scrollToItem(target)
     }
+    var showExtendDialog by remember { mutableStateOf(false) }
+    var showArchiveDialog by remember { mutableStateOf(false) }
+    var archiveMessage by remember { mutableStateOf<String?>(null) }
+    if (showExtendDialog) HorizonExtendDialog(vm, onDismiss = { showExtendDialog = false })
+    if (showArchiveDialog) HorizonArchiveDialog(
+        vm,
+        onDone = { msg -> archiveMessage = msg },
+        onDismiss = { showArchiveDialog = false },
+    )
+    archiveMessage?.let { msg ->
+        FhAlertDialog(
+            onDismissRequest = { archiveMessage = null },
+            title = { Text(Strings.t("horizon_archive_title")) },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { archiveMessage = null }) { Text("OK") } },
+        )
+    }
     LazyColumn(Modifier.fillMaxSize(), state = listState) {
+        if (vm.horizonReached()) {
+            item(key = "horizon-edge") {
+                val cs = MaterialTheme.colorScheme
+                FhCard(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    color = cs.tertiaryContainer,
+                    contentPadding = PaddingValues(12.dp),
+                ) {
+                    Text(Strings.t("horizon_reached_title"), color = cs.onTertiaryContainer, style = MaterialTheme.typography.titleSmall)
+                    Text(Strings.t("horizon_reached_text"), color = cs.onTertiaryContainer, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                        FilledTonalButton(onClick = { showExtendDialog = true }, modifier = Modifier.weight(1f)) {
+                            Text(Strings.t("horizon_continue"))
+                        }
+                        OutlinedButton(onClick = { showArchiveDialog = true }, modifier = Modifier.weight(1f)) {
+                            Text(Strings.t("horizon_archive"))
+                        }
+                    }
+                }
+            }
+        }
         if (proposals.isNotEmpty() && proposalsVisible) {
             item(key = "proposals") {
                 val cs = MaterialTheme.colorScheme
@@ -239,18 +280,29 @@ private fun DaysView(
                     color = cs.secondaryContainer,
                     contentPadding = PaddingValues(12.dp),
                 ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("${Strings.t("proposals_title")}: ${proposals.size}", color = cs.onSecondaryContainer, style = MaterialTheme.typography.titleSmall)
-                        Row {
-                            TextButton(onClick = { proposals.forEach { (rule, date) -> vm.confirmProposal(rule, date) } }) {
-                                Text(Strings.t("confirm_all"), color = cs.onSecondaryContainer)
-                            }
-                            TextButton(onClick = onHideProposals) { Text(Strings.t("hide"), color = cs.onSecondaryContainer) }
-                        }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${Strings.t("proposals_title")}: ${proposals.size}",
+                            Modifier.weight(1f),
+                            color = cs.onSecondaryContainer,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        TextButton(onClick = onHideProposals) { Text(Strings.t("hide"), color = cs.onSecondaryContainer) }
+                    }
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = { proposals.forEach { (rule, date) -> vm.confirmProposal(rule, date) } },
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    ) {
+                        Text(Strings.t("confirm_all"))
                     }
                     proposals.take(10).forEach { (rule, date) ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${RuFormats.formatDate(date)} — ${rule.name} ${vm.money(rule.amountK)}", color = cs.onSecondaryContainer, style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "${RuFormats.formatDate(date)} — ${rule.name} ${vm.money(rule.amountK)}",
+                                Modifier.weight(1f),
+                                color = cs.onSecondaryContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                             TextButton(onClick = { vm.confirmProposal(rule, date) }) { Text(Strings.t("confirm"), color = cs.onSecondaryContainer) }
                         }
                     }
@@ -421,6 +473,7 @@ private fun ArticlesView(vm: AppViewModel, entries: List<EntryView>) {
 data class EntryEditorState(
     val entry: EntryView? = null,
     val date: LocalDate = LocalDate(2000, 1, 1),
+    val defaultArticleId: Long? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -430,7 +483,14 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
     var dateText by remember { mutableStateOf(if (existing != null) RuFormats.formatDate(existing.entry.date) else RuFormats.formatDate(state.date)) }
     var name by remember { mutableStateOf(existing?.entry?.name ?: "") }
     var articleExpanded by remember { mutableStateOf(false) }
-    var selectedArticleId by remember { mutableStateOf<Long?>(existing?.entry?.articleId ?: vm.articles.firstOrNull { it.kind == ArticleKind.EXPENSE }?.id ?: vm.articles.firstOrNull()?.id) }
+    var selectedArticleId by remember {
+        mutableStateOf(
+            existing?.entry?.articleId
+                ?: state.defaultArticleId
+                ?: vm.articles.firstOrNull { it.kind == ArticleKind.EXPENSE }?.id
+                ?: vm.articles.firstOrNull()?.id,
+        )
+    }
     var newArticle by remember { mutableStateOf("") }
     var useNewArticle by remember { mutableStateOf(false) }
     var planText by remember { mutableStateOf(existing?.let { Money.formatRu(it.entry.amountK) } ?: "") }
@@ -442,7 +502,7 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
         title = { Text(if (existing == null) Strings.t("add_entry") else Strings.t("edit_entry")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = dateText, onValueChange = { dateText = it }, label = { Text(Strings.t("date")) }, singleLine = true)
+                FhDateField(dateText, { dateText = it }, Strings.t("date"), Modifier.fillMaxWidth())
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(Strings.t("name")) }, singleLine = true)
                 ExposedDropdownMenuBox(expanded = articleExpanded, onExpandedChange = { articleExpanded = it }) {
                     OutlinedTextField(
@@ -516,6 +576,63 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
 }
 
 @Composable
+private fun HorizonExtendDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    FhAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.t("horizon_extend_title")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(Strings.t("horizon_extend_hint"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(3, 6, 12).forEach { n ->
+                        FilledTonalButton(onClick = {
+                            vm.extendHorizon(n)
+                            onDismiss()
+                        }) { Text("+$n") }
+                    }
+                }
+                FhDateField(text, { text = it }, Strings.t("date"), Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val date = RuFormats.parseDate(text)
+                if (date != null) {
+                    vm.setHorizonEnd(date)
+                    onDismiss()
+                }
+            }) { Text(Strings.t("save")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
+    )
+}
+
+@Composable
+private fun HorizonArchiveDialog(vm: AppViewModel, onDone: (String) -> Unit, onDismiss: () -> Unit) {
+    FhAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.t("horizon_archive_title")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(Strings.t("horizon_archive_text"))
+                if (!vm.platform.hasBackupFolder()) {
+                    Text(Strings.t("horizon_archive_no_folder"), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val ok = vm.archiveHorizon()
+                onDismiss()
+                onDone(if (ok) Strings.t("horizon_archived") else Strings.t("horizon_archive_no_folder"))
+            }) { Text(Strings.t("horizon_archive_confirm")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
+    )
+}
+
+@Composable
 fun FactDialog(vm: AppViewModel, view: EntryView, onDismiss: () -> Unit) {
     var factText by remember { mutableStateOf(view.entry.factK?.let { Money.formatRu(it) } ?: "") }
     FhAlertDialog(
@@ -531,7 +648,13 @@ fun FactDialog(vm: AppViewModel, view: EntryView, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                vm.setFact(view.entry.id, Money.parseRu(factText))
+                val parsed = Money.parseRu(factText)
+                val signed = if (view.articleKind == ArticleKind.INCOME) {
+                    parsed?.let { kotlin.math.abs(it) }
+                } else {
+                    parsed?.let { -kotlin.math.abs(it) }
+                }
+                vm.setFact(view.entry.id, signed)
                 onDismiss()
             }) { Text(Strings.t("save")) }
         },
@@ -550,7 +673,7 @@ fun WhatIfDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(Strings.t("what_if_hint"), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(value = dateText, onValueChange = { dateText = it }, label = { Text(Strings.t("date")) }, singleLine = true)
+                FhDateField(dateText, { dateText = it }, Strings.t("date"), Modifier.fillMaxWidth())
                 OutlinedTextField(value = amountText, onValueChange = { amountText = it }, label = { Text("± ₽") }, singleLine = true)
                 TextButton(onClick = {
                     val d = RuFormats.parseDate(dateText) ?: vm.today()

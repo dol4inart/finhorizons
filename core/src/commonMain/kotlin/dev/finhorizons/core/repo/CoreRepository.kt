@@ -31,12 +31,22 @@ class CoreRepository(private val db: AppDatabase) {
         startBalanceK = meta("start_balance")?.let { Money.parseRu(it) } ?: 0L,
         periodStart = meta("period_start")?.let { RuFormats.parseDate(it) } ?: LocalDate(2000, 1, 1),
         startNote = meta("start_note") ?: "",
-        theme = meta("ui_theme") ?: "light",
+        theme = meta("ui_theme") ?: "auto",
         highlightFact = meta("hl_fact") == "1",
         appVersion = meta("app_last_version") ?: "",
         dynamicColor = meta("dynamic_color") != "0",
         flowFilter = meta("flow_filter") ?: "all",
         flowView = meta("flow_view") ?: "days",
+        backupMode = meta("backup_mode") ?: "off",
+        backupKeepCopies = meta("backup_keep_copies")?.toIntOrNull() ?: 10,
+        backupKeepDays = meta("backup_keep_days")?.toIntOrNull() ?: 0,
+        backupEveryDays = meta("backup_every_days")?.toIntOrNull() ?: 1,
+        backupAtTime = meta("backup_at_time") ?: "03:00",
+        quickDays = meta("quick_days")?.toIntOrNull() ?: 7,
+        quickOpenAfter = meta("quick_open_after") == "1",
+        quickArticleIncome = meta("quick_article_income") ?: "",
+        quickArticleExpense = meta("quick_article_expense") ?: "",
+        horizonEnd = meta("horizon_end")?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
     )
 
     fun saveSettings(settings: Settings) {
@@ -48,6 +58,16 @@ class CoreRepository(private val db: AppDatabase) {
         setMeta("dynamic_color", if (settings.dynamicColor) "1" else "0")
         setMeta("flow_filter", settings.flowFilter)
         setMeta("flow_view", settings.flowView)
+        setMeta("backup_mode", settings.backupMode)
+        setMeta("backup_keep_copies", settings.backupKeepCopies.toString())
+        setMeta("backup_keep_days", settings.backupKeepDays.toString())
+        setMeta("backup_every_days", settings.backupEveryDays.toString())
+        setMeta("backup_at_time", settings.backupAtTime)
+        setMeta("quick_days", settings.quickDays.toString())
+        setMeta("quick_open_after", if (settings.quickOpenAfter) "1" else "0")
+        setMeta("quick_article_income", settings.quickArticleIncome)
+        setMeta("quick_article_expense", settings.quickArticleExpense)
+        setMeta("horizon_end", settings.horizonEnd?.toString() ?: "")
     }
 
     fun articles(): List<Article> = queries.selectAllArticles().executeAsList().map { it.toArticle() }
@@ -141,6 +161,10 @@ class CoreRepository(private val db: AppDatabase) {
     }
 
     fun deleteArticle(id: Long) = queries.deleteArticle(id)
+
+    fun clearEntries() {
+        queries.deleteAllEntries()
+    }
 
     fun nextSortOrder(date: LocalDate): Double =
         (queries.maxSortOrderOnDate(date.toString()).executeAsOne() + 1.0)

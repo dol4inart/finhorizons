@@ -2,4 +2,10 @@
 <resources>
     <string name="press_again_to_exit">Нажмите «Назад» ещё раз, чтобы выйти</string>
     <string name="app_name">Финансовые горизонты</string>
+    <string name="widget_expense">+ Расход</string>
+    <string name="widget_income">+ Доход</string>
+    <string name="widget_upcoming">Без факта на ближайшие дни</string>
+    <string name="widget_empty">Все факты внесены</string>
+    <string name="quick_widget_label">Быстрый ввод</string>
+    <string name="widget_refresh">Обновить</string>
 </resources>

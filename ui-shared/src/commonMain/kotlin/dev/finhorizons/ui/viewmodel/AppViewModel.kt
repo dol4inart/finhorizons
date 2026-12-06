@@ -7,8 +7,12 @@ import androidx.compose.runtime.setValue
 import dev.finhorizons.core.db.DatabaseOpener
 import dev.finhorizons.core.db.PlatformFiles
 import dev.finhorizons.core.finance.FinanceEngine
+import dev.finhorizons.core.finance.MonthSummary
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.io.ExportService
+import dev.finhorizons.core.io.ImportAction
+import dev.finhorizons.core.io.ImportApply
+import dev.finhorizons.core.io.ImportItem
 import dev.finhorizons.core.model.Article
 import dev.finhorizons.core.model.ArticleKind
 import dev.finhorizons.core.model.CheckPoint
@@ -20,6 +24,7 @@ import dev.finhorizons.core.model.RecurringPeriod
 import dev.finhorizons.core.model.RecurringRule
 import dev.finhorizons.core.model.Settings
 import dev.finhorizons.core.repo.CoreRepository
+import dev.finhorizons.core.security.PinHash
 import dev.finhorizons.ui.PlatformActions
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
@@ -62,11 +67,218 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     var loaded by mutableStateOf(false)
         private set
+    var dirty by mutableStateOf(false)
+        private set
+    var securityPinSet by mutableStateOf(false)
+        private set
+    var securityBiometric by mutableStateOf(false)
+    var securityLockTimeout by mutableStateOf(0)
+    var onboardingDone by mutableStateOf(true)
+        private set
+    var unlocked by mutableStateOf(false)
+        private set
 
     init {
         settings = repo.settings()
         pillowBalance = repo.pillowBalanceK()
         pillowStartK = repo.pillowStartK()
+    }
+
+    private fun noteEdited() {
+        dirty = true
+        if (settings.backupMode == "each_edit") performBackup()
+    }
+
+    fun onAppExit() {
+        if (settings.backupMode == "on_exit" && dirty) performBackup()
+    }
+
+    private fun performBackup() {
+        if (platform.backupNow(settings.backupKeepCopies, settings.backupKeepDays)) dirty = false
+    }
+
+    fun refreshSecurity() {
+        securityPinSet = !repo.meta("security_pin_hash").isNullOrBlank()
+        securityBiometric = repo.meta("security_biometric") == "1"
+        securityLockTimeout = repo.meta("security_lock_timeout")?.toIntOrNull() ?: 0
+    }
+
+    fun checkPin(pin: String): Boolean {
+        val salt = repo.meta("security_pin_salt") ?: return false
+        val hash = repo.meta("security_pin_hash") ?: return false
+        return if (PinHash.verify(pin, salt, hash)) {
+            unlocked = true
+            true
+        } else {
+            false
+        }
+    }
+
+    fun setPin(pin: String) {
+        val salt = PinHash.newSalt()
+        repo.setMeta("security_pin_salt", salt)
+        repo.setMeta("security_pin_hash", PinHash.hash(pin, salt))
+        refreshSecurity()
+        unlocked = true
+    }
+
+    fun clearPin() {
+        repo.setMeta("security_pin_salt", "")
+        repo.setMeta("security_pin_hash", "")
+        repo.setMeta("security_biometric", "0")
+        refreshSecurity()
+    }
+
+    fun setBiometricEnabled(enabled: Boolean) {
+        repo.setMeta("security_biometric", if (enabled) "1" else "0")
+        refreshSecurity()
+    }
+
+    fun hasMasterKey(): Boolean = !repo.meta("security_master_hash").isNullOrBlank()
+
+    fun setMasterKey(key: String) {
+        val salt = PinHash.newSalt()
+        repo.setMeta("security_master_salt", salt)
+        repo.setMeta("security_master_hash", PinHash.hash(key, salt))
+    }
+
+
+    fun verifyMaster(key: String): Boolean {
+        val salt = repo.meta("security_master_salt") ?: return false
+        val hash = repo.meta("security_master_hash") ?: return false
+        return PinHash.verify(key, salt, hash)
+    }
+
+    fun unlockWithMaster(key: String): Boolean {
+        val salt = repo.meta("security_master_salt") ?: return false
+        val hash = repo.meta("security_master_hash") ?: return false
+        return if (PinHash.verify(key, salt, hash)) {
+            clearPin()
+            unlocked = true
+            true
+        } else {
+            false
+        }
+    }
+
+    fun lockNow() {
+        unlocked = false
+    }
+
+    private var backgroundedAtMs: Long = 0L
+
+    @OptIn(kotlin.time.ExperimentalTime::class)
+    private fun nowMillis(): Long =
+        kotlin.time.Clock.System.now().toEpochMilliseconds()
+
+    fun lockTimeoutSeconds(): Int = securityLockTimeout
+
+    fun setLockTimeout(seconds: Int) {
+        repo.setMeta("security_lock_timeout", seconds.toString())
+        securityLockTimeout = seconds
+    }
+
+    fun noteBackground() {
+        backgroundedAtMs = nowMillis()
+    }
+
+    fun onAppResume() {
+        val timeout = lockTimeoutSeconds()
+        if (securityPinSet && unlocked && timeout >= 0 &&
+            nowMillis() - backgroundedAtMs > timeout * 1000L
+        ) {
+            unlocked = false
+        }
+    }
+
+    fun reloadIfUnlocked() {
+        if (!unlocked) return
+        reload()
+    }
+
+    private fun extendMonths(list: List<MonthSummary>): List<MonthSummary> {
+        val end = settings.horizonEnd ?: return list
+        if (list.isEmpty()) return list
+        val result = list.toMutableList()
+        val last = result.last()
+        val parts = last.month.split("-")
+        var y = parts[0].toInt()
+        var m = parts[1].toInt()
+        var endPlan = last.endPlanK
+        var endEff = last.endEffK
+        while (true) {
+            m += 1
+            if (m == 13) { m = 1; y += 1 }
+            val key = "%04d-%02d".format(y, m)
+            if (kotlinx.datetime.LocalDate(y, m, 1) > end) break
+            result += MonthSummary(key, 0, 0, 0, 0, endPlan, endEff, null, null)
+        }
+        return result
+    }
+
+    fun setHorizonEnd(date: kotlinx.datetime.LocalDate?) {
+        saveSettings(settings.copy(horizonEnd = date))
+        reload()
+    }
+
+    fun horizonReached(): Boolean {
+        val end = settings.horizonEnd ?: return false
+        return today() >= end
+    }
+
+    fun extendHorizon(months: Int) {
+        val base = maxOf(
+            today(),
+            settings.horizonEnd ?: today(),
+            entries.maxOfOrNull { it.entry.date } ?: today(),
+        )
+        saveSettings(settings.copy(horizonEnd = base.plus(months.toLong(), DateTimeUnit.MONTH)))
+        reload()
+    }
+
+    fun completeOnboarding() {
+        repo.setMeta("onboarding_done", "1")
+        onboardingDone = true
+    }
+
+    fun seedBasicArticles() {
+        val defaults = listOf(
+            "Зарплата" to ArticleKind.INCOME,
+            "Прочие доходы" to ArticleKind.INCOME,
+            "Продукты" to ArticleKind.EXPENSE,
+            "Транспорт" to ArticleKind.EXPENSE,
+            "Жильё" to ArticleKind.EXPENSE,
+            "Связь" to ArticleKind.EXPENSE,
+            "Развлечения" to ArticleKind.EXPENSE,
+            "Здоровье" to ArticleKind.EXPENSE,
+            "Прочие расходы" to ArticleKind.EXPENSE,
+        )
+        defaults.forEach { (name, kind) ->
+            repo.ensureArticle(name, if (kind == ArticleKind.INCOME) 1L else -1L)
+        }
+        reload()
+    }
+
+    fun archiveHorizon(): Boolean {
+        val end = settings.horizonEnd ?: return false
+        val exported = platform.writeArchiveFiles(exportXlsxBytes())
+        if (!exported) return false
+        val balance = startK + entries.toList().filter { it.entry.date <= end }
+            .sumOf { FinanceEngine.effectiveK(it.entry) }
+        repo.clearEntries()
+        saveSettings(
+            settings.copy(
+                startBalanceK = balance,
+                periodStart = end,
+                horizonEnd = end.plus(6, DateTimeUnit.MONTH),
+            ),
+        )
+        reload()
+        return true
+    }
+
+    fun unlock() {
+        unlocked = true
     }
 
     suspend fun loadInitial(minSplashMillis: Long = 0L) {
@@ -79,6 +291,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     fun reload() {
         settings = repo.settings()
+        onboardingDone = repo.meta("onboarding_done") == "1"
         pillowBalance = repo.pillowBalanceK()
         pillowStartK = repo.pillowStartK()
         entries.clear()
@@ -94,6 +307,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         val tl = FinanceEngine.timeline(startK, entryList)
         balanceByEntryId = tl.associate { it.entry.id to (it.balancePlanK to it.balanceEffK) }
         months = FinanceEngine.monthSummaries(startK, entryList)
+        months = extendMonths(months)
         monthFactSums = entries.groupBy { RuFormats.monthKey(it.entry.date) }.mapValues { (_, list) ->
             val inc = list.sumOf { it.entry.factK?.takeIf { f -> f > 0 } ?: 0L }
             val exp = list.sumOf { it.entry.factK?.takeIf { f -> f < 0 }?.let { -it } ?: 0L }
@@ -101,6 +315,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         }
         articleEntryCounts = repo.articleEntryCounts()
         proposals = computeProposals()
+        refreshSecurity()
     }
 
     fun replaceRepo(newRepo: CoreRepository) {
@@ -129,31 +344,37 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         group: String,
     ) {
         repo.insertEntry(date, name, articleId, amountK, factK, note, group, repo.nextSortOrder(date))
+        noteEdited()
         reload()
     }
 
     fun updateEntry(entry: Entry, name: String, articleId: Long, amountK: Long, factK: Long?, note: String, group: String, date: LocalDate) {
         repo.updateEntry(entry.copy(name = name, articleId = articleId, amountK = amountK, factK = factK, note = note, group = group, date = date))
+        noteEdited()
         reload()
     }
 
     fun deleteEntry(id: Long) {
         repo.deleteEntry(id)
+        noteEdited()
         reload()
     }
 
     fun setFact(id: Long, factK: Long?) {
         repo.setFact(id, factK)
+        noteEdited()
         reload()
     }
 
     fun addArticle(name: String, kind: ArticleKind, temporal: Boolean, critical: Boolean) {
         repo.insertArticle(name, kind, temporal, critical)
+        noteEdited()
         reload()
     }
 
     fun updateArticle(article: Article, name: String, kind: ArticleKind, temporal: Boolean, critical: Boolean) {
         repo.updateArticle(article.copy(name = name, kind = kind, temporal = temporal, critical = critical))
+        noteEdited()
         reload()
     }
 
@@ -164,57 +385,68 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     fun deleteArticle(articleId: Long): Boolean {
         if (repo.articleEntryCount(articleId) > 0L) return false
         repo.deleteArticle(articleId)
+        noteEdited()
         reload()
         return true
     }
 
     fun addCheck(date: LocalDate, title: String, note: String) {
         repo.insertCheck(date, title, note)
+        noteEdited()
         reload()
     }
 
     fun updateCheck(check: CheckPoint, date: LocalDate, title: String, note: String) {
         repo.updateCheck(check.copy(date = date, title = title, note = note))
+        noteEdited()
         reload()
     }
 
     fun deleteCheck(id: Long) {
         repo.deleteCheck(id)
+        noteEdited()
         reload()
     }
 
     fun setPillowStart(amountK: Long) {
         repo.setPillowStart(amountK)
+        noteEdited()
         reload()
     }
 
     fun addPillowOp(date: LocalDate, amountK: Long, note: String) {
         repo.insertPillowOp(date, amountK, note)
+        noteEdited()
         reload()
     }
 
     fun updatePillowOp(op: PillowOp, date: LocalDate, amountK: Long, note: String) {
         repo.updatePillowOp(op.id, date, amountK, note)
+        noteEdited()
         reload()
     }
 
     fun deletePillowOp(id: Long) {
         repo.deletePillowOp(id)
+        noteEdited()
         reload()
     }
 
     fun addRecurring(articleId: Long, name: String, amountK: Long, period: RecurringPeriod, everyN: Long, startDate: LocalDate, note: String) {
         repo.insertRecurringRule(articleId, name, amountK, period, everyN, startDate, note)
+        noteEdited()
         reload()
     }
 
     fun updateRecurring(rule: RecurringRule, articleId: Long, name: String, amountK: Long, period: RecurringPeriod, everyN: Long, startDate: LocalDate, note: String) {
         repo.updateRecurringRule(rule.copy(articleId = articleId, name = name, amountK = amountK, period = period, everyN = everyN, startDate = startDate, note = note))
+        noteEdited()
         reload()
     }
 
     fun deleteRecurring(id: Long) {
         repo.deleteRecurringRule(id)
+        noteEdited()
         reload()
     }
 
@@ -238,7 +470,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     private fun computeProposals(): List<Pair<RecurringRule, LocalDate>> {
         val today = today()
-        val horizonEnd = entries.maxOfOrNull { it.entry.date } ?: today
+        val horizonEnd = settings.horizonEnd ?: entries.maxOfOrNull { it.entry.date } ?: today
         val from = maxOf(today, entries.minOfOrNull { it.entry.date } ?: today)
         val existingKeys = entries.map { it.entry.date.toString() + "|" + it.articleName.trim().lowercase() }.toSet()
         return recurring.flatMap { rule ->
@@ -266,7 +498,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     }
 
     fun backupNow() {
-        DatabaseOpener.backup(platform.currentDbPath(), platform.defaultBackupDir())
+        performBackup()
     }
 
     suspend fun importDatabase(bytes: ByteArray): Boolean {
@@ -276,7 +508,15 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         DatabaseOpener.backup(path, platform.defaultBackupDir())
         PlatformFiles.writeBytesAtomic(path, bytes)
         replaceRepo(platform.reopenDatabase())
+        noteEdited()
         return true
+    }
+
+    fun applyImport(items: List<Pair<ImportItem, ImportAction>>, replaceAll: Boolean): Triple<Int, Int, Int> {
+        val result = ImportApply.apply(repo, items, replaceAll)
+        reload()
+        noteEdited()
+        return result
     }
 
     fun money(k: Long): String = Money.formatRu(k) + " ₽"

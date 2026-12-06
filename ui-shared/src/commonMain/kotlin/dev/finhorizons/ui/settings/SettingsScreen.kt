@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -12,6 +14,7 @@ import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Share
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.model.Money
 import dev.finhorizons.ui.components.FhAlertDialog
+import dev.finhorizons.ui.components.FhDateField
 import dev.finhorizons.ui.components.FhCard
 import dev.finhorizons.ui.components.FhChevron
 import dev.finhorizons.ui.components.FhDivider
@@ -80,6 +84,10 @@ fun SettingsScreen(
         item { NavCard(Strings.t("language"), Icons.Default.Language) { onNavigate("language") } }
         item { FhSectionHeader(Strings.t("articles")) }
         item { NavCard(Strings.t("articles"), Icons.Default.Article) { onNavigate("articles") } }
+        item { FhSectionHeader(Strings.t("security")) }
+        item { NavCard(Strings.t("security"), Icons.Default.Lock) { onNavigate("security") } }
+        item { FhSectionHeader(Strings.t("backups")) }
+        item { NavCard(Strings.t("backups"), Icons.Default.Save) { onNavigate("backups") } }
         item { FhSectionHeader(Strings.t("export")) }
         item {
             FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
@@ -101,6 +109,13 @@ fun SettingsScreen(
                     headline = Strings.t("share_db"),
                     icon = Icons.Default.Share,
                     onClick = { vm.shareDb() },
+                    trailing = { FhChevron() },
+                )
+                FhDivider()
+                FhSettingsRow(
+                    headline = Strings.t("import_master"),
+                    icon = Icons.Default.TableView,
+                    onClick = { onNavigate("import_master") },
                     trailing = { FhChevron() },
                 )
                 FhDivider()
@@ -156,7 +171,7 @@ private fun StartDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(balance, { balance = it }, label = { Text("${Strings.t("start_balance")}, ₽") }, singleLine = true)
-                OutlinedTextField(date, { date = it }, label = { Text(Strings.t("start_date")) }, singleLine = true)
+                FhDateField(date, { date = it }, Strings.t("start_date"), Modifier.fillMaxWidth())
                 OutlinedTextField(note, { note = it }, label = { Text(Strings.t("start_note")) })
             }
         },

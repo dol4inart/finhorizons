@@ -1,6 +1,7 @@
 package dev.finhorizons.ui
 
 import app.cash.sqldelight.db.SqlDriver
+import dev.finhorizons.core.db.AutoBackup
 import dev.finhorizons.core.db.DesktopDatabaseFactory
 import dev.finhorizons.core.repo.CoreRepository
 import java.awt.FileDialog
@@ -61,4 +62,49 @@ actual class PlatformActions(
         driver = drv
         return CoreRepository(db)
     }
+
+    private val backupDirCfg: File get() = File(File(dbPath).parentFile ?: File("."), "backup-dir.cfg")
+
+    private fun customBackupDir(): String? =
+        if (backupDirCfg.exists()) backupDirCfg.readText().trim().takeIf { it.isNotEmpty() } else null
+
+    actual fun chooseBackupFolder(onPicked: (String?) -> Unit) {
+        val chooser = JFileChooser().apply {
+            fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+            dialogTitle = "Backups"
+        }
+        if (chooser.showSaveDialog(JFrame()) == JFileChooser.APPROVE_OPTION) {
+            val dir = chooser.selectedFile.absolutePath
+            backupDirCfg.writeText(dir)
+            onPicked(dir)
+        } else {
+            onPicked(null)
+        }
+    }
+
+    actual fun backupNow(keepCopies: Int, keepDays: Int): Boolean {
+        val dir = customBackupDir() ?: backupDir
+        val ok = AutoBackup.snapshot(dbPath, dir) != null
+        if (ok) AutoBackup.prune(dir, keepCopies, keepDays)
+        return ok
+    }
+
+    actual fun hasBackupFolder(): Boolean = customBackupDir() != null
+
+    actual fun scheduledBackupSupported(): Boolean = false
+
+    actual fun scheduleBackups(everyDays: Int, atTime: String) {}
+
+    actual fun cancelScheduledBackups() {}
+
+    actual fun biometricAvailable(): Boolean = false
+
+    actual fun authenticateBiometric(onResult: (Boolean) -> Unit) = onResult(false)
+
+    actual fun quickWidgetSupported(): Boolean = false
+
+    actual fun writeArchiveFiles(xlsxBytes: ByteArray): Boolean = false
+
+    actual fun setStatusBarIconsDark(dark: Boolean) {}
+
 }

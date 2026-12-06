@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import java.io.File
+import java.io.RandomAccessFile
 
 object AndroidDatabaseFactory {
     const val DEFAULT_NAME = "finhorizons.db"
@@ -12,8 +13,15 @@ object AndroidDatabaseFactory {
     fun create(context: Context, name: String = DEFAULT_NAME, backupDir: String? = null): AppDatabase =
         createWithDriver(context, name, backupDir).first
 
-    fun createWithDriver(context: Context, name: String = DEFAULT_NAME, backupDir: String? = null): Pair<AppDatabase, SqlDriver> {
+    fun createWithDriver(
+        context: Context,
+        name: String = DEFAULT_NAME,
+        backupDir: String? = null,
+    ): Pair<AppDatabase, SqlDriver> {
         val path = context.getDatabasePath(name).absolutePath
+        if (File(path).exists() && !isPlainFile(path)) {
+            throw IllegalStateException("database file is not a plain SQLite database (encrypted by an older build?)")
+        }
         val version = readVersion(path)
         val driver: SqlDriver = when {
             version > AppDatabase.Schema.version ->
@@ -27,6 +35,14 @@ object AndroidDatabaseFactory {
         }
         if (driver !is ReadOnlyDriver) DatabaseOpener.ensurePillowSeed(driver)
         return AppDatabase(driver) to driver
+    }
+
+
+    private fun isPlainFile(path: String): Boolean {
+        if (!File(path).exists() || File(path).length() < 16L) return true
+        val header = ByteArray(16)
+        RandomAccessFile(path, "r").use { it.readFully(header) }
+        return DatabaseOpener.isSqliteFile(header.copyOfRange(0, 16))
     }
 
     private fun readVersion(path: String): Long {

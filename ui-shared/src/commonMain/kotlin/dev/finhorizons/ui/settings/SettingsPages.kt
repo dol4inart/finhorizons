@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -45,11 +46,13 @@ import dev.finhorizons.core.model.Money
 import dev.finhorizons.core.model.RecurringPeriod
 import dev.finhorizons.core.model.RecurringRule
 import dev.finhorizons.ui.components.FhAlertDialog
+import dev.finhorizons.ui.components.FhDateField
 import dev.finhorizons.ui.components.FhCard
 import dev.finhorizons.ui.components.FhChevron
 import dev.finhorizons.ui.components.FhDivider
 import dev.finhorizons.ui.components.FhSectionHeader
 import dev.finhorizons.ui.components.FhSettingsRow
+import dev.finhorizons.ui.components.SecretTextField
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -72,6 +75,8 @@ fun SettingsSubPage(
     var editRule by remember { mutableStateOf<RecurringRule?>(null) }
     var showLogs by remember { mutableStateOf(false) }
     var versionTaps by remember { mutableStateOf(0) }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var showMasterDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier.fillMaxSize(),
@@ -101,6 +106,22 @@ fun SettingsSubPage(
             }
             "flow" -> {
                 item { FhSectionHeader(Strings.t("section_flow_appearance")) }
+                item {
+                    FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        var horizonText by remember { mutableStateOf(vm.settings.horizonEnd?.let { RuFormats.formatDate(it) } ?: "") }
+                        FhDateField(
+                            horizonText,
+                            { horizonText = it },
+                            Strings.t("settings_horizon"),
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                            supportingText = { Text(if (vm.settings.horizonEnd == null) Strings.t("settings_horizon_none") else "") },
+                        )
+                        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { vm.setHorizonEnd(RuFormats.parseDate(horizonText)) }) { Text(Strings.t("save")) }
+                            TextButton(onClick = { horizonText = ""; vm.setHorizonEnd(null) }) { Text(Strings.t("delete")) }
+                        }
+                    }
+                }
                 item {
                     FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
                         FhSettingsRow(
@@ -137,6 +158,30 @@ fun SettingsSubPage(
                         }
                     }
                 }
+                if (vm.platform.quickWidgetSupported()) {
+                    item { FhSectionHeader(Strings.t("quick_widget")) }
+                    item {
+                        FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                            var days by remember { mutableStateOf(vm.settings.quickDays.toString()) }
+                            OutlinedTextField(
+                                days,
+                                { days = it; it.toIntOrNull()?.let { n -> vm.saveSettings(vm.settings.copy(quickDays = n.coerceIn(1, 30))) } },
+                                label = { Text(Strings.t("quick_days")) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                            )
+                            FhDivider()
+                            FhSettingsRow(
+                                headline = Strings.t("quick_open_after"),
+                                trailing = { Switch(checked = vm.settings.quickOpenAfter, onCheckedChange = { vm.saveSettings(vm.settings.copy(quickOpenAfter = it)) }) },
+                            )
+                            FhDivider()
+                            ArticlePickerRow(Strings.t("quick_article_income"), vm, isIncome = true)
+                            FhDivider()
+                            ArticlePickerRow(Strings.t("quick_article_expense"), vm, isIncome = false)
+                        }
+                    }
+                }
             }
             "language" -> {
                 item { FhSectionHeader(Strings.t("language")) }
@@ -154,6 +199,173 @@ fun SettingsSubPage(
                             trailing = { RadioButton(selected = Strings.lang == "en", onClick = { Strings.lang = "en" }) },
                         )
                     }
+                }
+            }
+            "security" -> {
+                item { FhSectionHeader(Strings.t("security")) }
+                item {
+                    FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        FhSettingsRow(
+                            headline = Strings.t("security_pin"),
+                            supporting = if (vm.securityPinSet) Strings.t("security_pin_change") else Strings.t("security_pin_on"),
+                            onClick = { showPinDialog = true },
+                            trailing = { FhChevron() },
+                        )
+                        if (vm.securityPinSet) {
+                            FhDivider()
+                            FhSettingsRow(
+                                headline = Strings.t("security_pin_off"),
+                                onClick = {
+                                    vm.clearPin()
+                                    scope.launch { snackbarHostState.showSnackbar("OK") }
+                                },
+                                trailing = { FhChevron() },
+                            )
+                        }
+                        if (vm.securityPinSet && vm.platform.biometricAvailable()) {
+                            FhDivider()
+                            FhSettingsRow(
+                                headline = Strings.t("security_biometric"),
+                                trailing = { Switch(checked = vm.securityBiometric, onCheckedChange = { vm.setBiometricEnabled(it) }) },
+                            )
+                        }
+                        if (vm.securityPinSet) {
+                            FhDivider()
+                            Text(
+                                Strings.t("security_lock_timeout"),
+                                Modifier.padding(start = 16.dp, top = 6.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            listOf(
+                                0 to "security_lock_instant",
+                                60 to "security_lock_min_1",
+                                300 to "security_lock_min_5",
+                                -1 to "security_lock_recents",
+                            ).forEach { (seconds, key) ->
+                                FhSettingsRow(
+                                    headline = Strings.t(key),
+                                    onClick = { vm.setLockTimeout(seconds) },
+                                    trailing = {
+                                        RadioButton(
+                                            selected = vm.lockTimeoutSeconds() == seconds,
+                                            onClick = { vm.setLockTimeout(seconds) },
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                        FhDivider()
+                        FhSettingsRow(
+                            headline = Strings.t("security_master"),
+                            supporting = if (vm.hasMasterKey()) Strings.t("security_master_installed") else Strings.t("security_master_hint"),
+                            onClick = { showMasterDialog = true },
+                            trailing = { FhChevron() },
+                        )
+                    }
+                }
+                item {
+                    if (showPinDialog) {
+                        PinDialog(vm, onDismiss = { showPinDialog = false })
+                    }
+                    if (showMasterDialog) {
+                        MasterKeyDialog(
+                            vm,
+                            onDismiss = { showMasterDialog = false },
+                            onResult = { ok ->
+                                if (ok) scope.launch { snackbarHostState.showSnackbar(Strings.t("quick_saved")) }
+                            },
+                        )
+                    }
+                }
+            }
+            "backups" -> {
+                item { FhSectionHeader(Strings.t("backups")) }
+                item {
+                    FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        Text(
+                            Strings.t("backup_mode"),
+                            Modifier.padding(start = 16.dp, top = 6.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        listOf("off" to "backup_mode_off", "each_edit" to "backup_mode_each_edit", "on_exit" to "backup_mode_on_exit").forEach { (value, key) ->
+                            FhSettingsRow(
+                                headline = Strings.t(key),
+                                onClick = { vm.saveSettings(vm.settings.copy(backupMode = value)) },
+                                trailing = { RadioButton(selected = vm.settings.backupMode == value, onClick = { vm.saveSettings(vm.settings.copy(backupMode = value)) }) },
+                            )
+                        }
+                        if (vm.platform.scheduledBackupSupported()) {
+                            FhSettingsRow(
+                                headline = Strings.t("backup_mode_scheduled"),
+                                onClick = { vm.saveSettings(vm.settings.copy(backupMode = "scheduled")) },
+                                trailing = { RadioButton(selected = vm.settings.backupMode == "scheduled", onClick = { vm.saveSettings(vm.settings.copy(backupMode = "scheduled")) }) },
+                            )
+                        }
+                        if (!vm.platform.hasBackupFolder()) {
+                            Text(
+                                Strings.t("backup_folder_required"),
+                                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        FhDivider()
+                        FhSettingsRow(
+                            headline = Strings.t("backup_folder"),
+                            supporting = if (vm.platform.hasBackupFolder()) Strings.t("backup_folder_pick") else Strings.t("backup_folder_none"),
+                            onClick = { vm.platform.chooseBackupFolder { } },
+                            trailing = { FhChevron() },
+                        )
+                        FhDivider()
+                        var keepCopies by remember { mutableStateOf(vm.settings.backupKeepCopies.toString()) }
+                        var keepDays by remember { mutableStateOf(vm.settings.backupKeepDays.toString()) }
+                        OutlinedTextField(
+                            keepCopies,
+                            { keepCopies = it; it.toIntOrNull()?.let { n -> vm.saveSettings(vm.settings.copy(backupKeepCopies = n.coerceIn(1, 100))) } },
+                            label = { Text(Strings.t("backup_keep_copies")) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                        )
+                        OutlinedTextField(
+                            keepDays,
+                            { keepDays = it; it.toIntOrNull()?.let { n -> vm.saveSettings(vm.settings.copy(backupKeepDays = n.coerceIn(0, 3650))) } },
+                            label = { Text(Strings.t("backup_keep_days")) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                        )
+                        if (vm.settings.backupMode == "scheduled" && vm.platform.scheduledBackupSupported()) {
+                            var everyDays by remember { mutableStateOf(vm.settings.backupEveryDays.toString()) }
+                            var atTime by remember { mutableStateOf(vm.settings.backupAtTime) }
+                            OutlinedTextField(
+                                everyDays,
+                                { everyDays = it; it.toIntOrNull()?.let { n -> vm.saveSettings(vm.settings.copy(backupEveryDays = n.coerceIn(1, 30))) } },
+                                label = { Text(Strings.t("backup_every_days")) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                            )
+                            OutlinedTextField(
+                                atTime,
+                                { atTime = it; vm.saveSettings(vm.settings.copy(backupAtTime = it)) },
+                                label = { Text(Strings.t("backup_at_time")) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                            )
+                        }
+                        FhDivider()
+                        FhSettingsRow(
+                            headline = Strings.t("backup_now"),
+                            icon = Icons.Default.Save,
+                            onClick = { vm.backupNow() },
+                            trailing = { FhChevron() },
+                        )
+                    }
+                }
+            }
+            "import_master" -> {
+                item {
+                    ImportMasterScreen(vm, snackbarHostState, scope, Modifier.fillMaxSize())
                 }
             }
             "articles" -> {
@@ -222,6 +434,33 @@ fun SettingsSubPage(
                                     }
                                 },
                             )
+                        }
+                    }
+                }
+                if (vm.recurring.isNotEmpty()) {
+                    item {
+                        FhCard(contentPadding = PaddingValues(16.dp)) {
+                            Text(Strings.t("recurring_extend_title"), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                Strings.t("recurring_extend_hint"),
+                                Modifier.padding(top = 2.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                            ) {
+                                listOf(1, 2, 3).forEach { n ->
+                                    FilledTonalButton(
+                                        onClick = {
+                                            vm.extendHorizon(n)
+                                            scope.launch { snackbarHostState.showSnackbar(Strings.t("recurring_extended")) }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    ) { Text("+$n") }
+                                }
+                            }
                         }
                     }
                 }
@@ -378,7 +617,7 @@ private fun CheckDialog(vm: AppViewModel, check: CheckPoint?, onDismiss: () -> U
         title = { Text(if (check == null) Strings.t("add_check") else Strings.t("edit_entry")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(date, { date = it }, label = { Text(Strings.t("date")) }, singleLine = true)
+                FhDateField(date, { date = it }, Strings.t("date"), Modifier.fillMaxWidth())
                 OutlinedTextField(title, { title = it }, label = { Text(Strings.t("title")) }, singleLine = true)
                 OutlinedTextField(note, { note = it }, label = { Text(Strings.t("note")) })
             }
@@ -429,7 +668,7 @@ private fun RuleDialog(vm: AppViewModel, rule: RecurringRule?, onDismiss: () -> 
                     }
                 }
                 OutlinedTextField(everyN, { everyN = it }, label = { Text(Strings.t("every_n")) }, singleLine = true)
-                OutlinedTextField(start, { start = it }, label = { Text(Strings.t("start_date")) }, singleLine = true)
+                FhDateField(start, { start = it }, Strings.t("start_date"), Modifier.fillMaxWidth())
                 OutlinedTextField(note, { note = it }, label = { Text(Strings.t("note")) })
             }
         },
@@ -446,4 +685,133 @@ private fun RuleDialog(vm: AppViewModel, rule: RecurringRule?, onDismiss: () -> 
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
     )
+}
+
+@Composable
+private fun PinDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    var first by remember { mutableStateOf("") }
+    var current by remember { mutableStateOf("") }
+    var confirmStage by remember { mutableStateOf(false) }
+    var wrong by remember { mutableStateOf(false) }
+    FhAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.t("security_pin")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecretTextField(
+                    current,
+                    { current = it; wrong = false },
+                    Strings.t(if (confirmStage) "security_pin_confirm" else "security_pin_new"),
+                    numeric = true,
+                    isError = wrong,
+                )
+                if (wrong) Text(Strings.t("security_pin_wrong"), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (!confirmStage) {
+                    first = current
+                    current = ""
+                    confirmStage = true
+                } else {
+                    if (current == first && current.length == 4) {
+                        vm.setPin(current)
+                        onDismiss()
+                    } else {
+                        wrong = true
+                        first = ""
+                        current = ""
+                        confirmStage = false
+                    }
+                }
+            }) { Text(Strings.t("save")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
+    )
+}
+
+@Composable
+private fun MasterKeyDialog(vm: AppViewModel, onDismiss: () -> Unit, onResult: (Boolean) -> Unit) {
+    var currentKey by remember { mutableStateOf("") }
+    var first by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var checked by remember { mutableStateOf(!vm.hasMasterKey()) }
+    var wrongCurrent by remember { mutableStateOf(false) }
+    var mismatch by remember { mutableStateOf(false) }
+    FhAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.t(if (checked) "security_master_set" else "security_master")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(Strings.t("security_master_hint"), style = MaterialTheme.typography.bodySmall)
+                if (!checked) {
+                    SecretTextField(
+                        currentKey,
+                        { currentKey = it; wrongCurrent = false },
+                        Strings.t("lock_master_current"),
+                        isError = wrongCurrent,
+                    )
+                    if (wrongCurrent) Text(Strings.t("lock_master_bad"), color = MaterialTheme.colorScheme.error)
+                } else {
+                    SecretTextField(first, { first = it; mismatch = false }, Strings.t("security_master_new"))
+                    SecretTextField(confirm, { confirm = it; mismatch = false }, Strings.t("security_master_confirm"), isError = mismatch)
+                    if (mismatch) Text(Strings.t("security_pin_wrong"), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (!checked) {
+                    if (vm.verifyMaster(currentKey)) {
+                        checked = true
+                    } else {
+                        wrongCurrent = true
+                    }
+                } else {
+                    if (first.isNotBlank() && first == confirm) {
+                        vm.setMasterKey(first)
+                        onResult(true)
+                        onDismiss()
+                    } else {
+                        mismatch = true
+                        first = ""
+                        confirm = ""
+                    }
+                }
+            }) { Text(Strings.t("save")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.t("cancel")) } },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ArticlePickerRow(label: String, vm: AppViewModel, isIncome: Boolean) {
+    val names = vm.articles.filter { if (isIncome) it.kind == ArticleKind.INCOME else it.kind == ArticleKind.EXPENSE }.map { it.name }
+    val current = if (isIncome) vm.settings.quickArticleIncome else vm.settings.quickArticleExpense
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            current.ifEmpty { names.firstOrNull() ?: "" },
+            {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).menuAnchor(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            names.forEach { name ->
+                DropdownMenuItem(
+                    text = { Text(name) },
+                    onClick = {
+                        vm.saveSettings(
+                            if (isIncome) vm.settings.copy(quickArticleIncome = name) else vm.settings.copy(quickArticleExpense = name),
+                        )
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
 }

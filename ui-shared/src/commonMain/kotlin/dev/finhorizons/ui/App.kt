@@ -22,6 +22,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,8 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.repo.CoreRepository
 import dev.finhorizons.ui.flow.FlowScreen
+import dev.finhorizons.ui.onboarding.OnboardingScreen
 import dev.finhorizons.ui.pillow.PillowScreen
 import dev.finhorizons.ui.settings.SettingsScreen
+import dev.finhorizons.ui.security.LockScreen
 import dev.finhorizons.ui.settings.SettingsSubPage
 import dev.finhorizons.ui.splash.SplashScreen
 import dev.finhorizons.ui.strings.Strings
@@ -44,15 +47,18 @@ import dev.finhorizons.ui.theme.FinHorizonsTheme
 import dev.finhorizons.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
 fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: PlatformActions) {
     var vm by remember { mutableStateOf<AppViewModel?>(null) }
-    LaunchedEffect(Unit) {
-        val v = withContext(Dispatchers.Default) { AppViewModel(repoFactory(), platform) }
-        v.loadInitial()
-        vm = v
+    if (vm == null) {
+        LaunchedEffect(Unit) {
+            val v = withContext(Dispatchers.Default) { AppViewModel(repoFactory(), platform) }
+            v.loadInitial()
+            vm = v
+        }
     }
     val currentVm = vm
     FinHorizonsTheme(currentVm?.settings?.theme ?: "auto", currentVm?.settings?.dynamicColor ?: true) {
@@ -61,6 +67,47 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
             return@FinHorizonsTheme
         }
         val vm = currentVm
+        val darkTheme = when (vm.settings.theme) {
+            "dark" -> true
+            "auto" -> androidx.compose.foundation.isSystemInDarkTheme()
+            else -> false
+        }
+        androidx.compose.runtime.SideEffect { platform.setStatusBarIconsDark(darkTheme) }
+        if (!vm.onboardingDone) {
+            OnboardingScreen(vm, Modifier.fillMaxSize())
+            return@FinHorizonsTheme
+        }
+        if (vm.securityPinSet && !vm.unlocked) {
+            FinHorizonsTheme(vm.settings.theme, vm.settings.dynamicColor) {
+                LockScreen(vm, Modifier.fillMaxSize())
+            }
+            return@FinHorizonsTheme
+        }
+        LaunchedEffect(vm.settings.backupMode, vm.settings.backupEveryDays, vm.settings.backupAtTime) {
+            if (vm.settings.backupMode == "scheduled" && platform.scheduledBackupSupported()) {
+                platform.scheduleBackups(vm.settings.backupEveryDays, vm.settings.backupAtTime)
+            } else {
+                platform.cancelScheduledBackups()
+            }
+        }
+        val lifecycleScope = rememberCoroutineScope()
+        DisposableEffect(vm) {
+            UiBackState.onExit = {
+                vm.onAppExit()
+                if (vm.securityPinSet && vm.lockTimeoutSeconds() == 0) vm.lockNow()
+                vm.noteBackground()
+            }
+            UiBackState.onResume = {
+                vm.onAppResume()
+                lifecycleScope.launch {
+                    withContext(Dispatchers.Default) { vm.reloadIfUnlocked() }
+                }
+            }
+            onDispose {
+                UiBackState.onExit = null
+                UiBackState.onResume = null
+            }
+        }
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         var tab by remember { mutableStateOf(0) }
@@ -71,6 +118,9 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
         }
         val title = when (settingsPage) {
             "appearance" -> Strings.t("section_theme")
+            "security" -> Strings.t("security")
+            "backups" -> Strings.t("backups")
+            "import_master" -> Strings.t("import_master")
             "flow" -> Strings.t("section_flow_appearance")
             "language" -> Strings.t("language")
             "articles" -> Strings.t("articles")
