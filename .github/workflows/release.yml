@@ -27,14 +27,17 @@ jobs:
 
       - name: Install Android SDK
         run: |
-          sdkmanager --version >/dev/null 2>&1 && exit 0
-          curl -sSLo /cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
-          sudo mkdir -p /android-sdk/cmdline-tools
-          sudo unzip -q /cmdtools.zip -d /android-sdk/cmdline-tools-tmp
-          sudo mv /android-sdk/cmdline-tools-tmp/cmdline-tools /android-sdk/cmdline-tools/latest
-          yes | sudo /android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null
-          sudo /android-sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" >/dev/null
-          echo "sdk.dir=/android-sdk" > local.properties
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            echo "sdk.dir=$ANDROID_HOME" > local.properties
+            exit 0
+          fi
+          curl -sSLo "$RUNNER_TEMP/cmdtools.zip" https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+          mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools"
+          unzip -q "$RUNNER_TEMP/cmdtools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools-tmp"
+          mv "$RUNNER_TEMP/android-sdk/cmdline-tools-tmp/cmdline-tools" "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
+          yes | "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" --licenses >/dev/null
+          "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-36" "build-tools;36.0.0" "platform-tools" >/dev/null
+          echo "sdk.dir=$RUNNER_TEMP/android-sdk" > local.properties
 
       - name: Decode release keystore
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > release.keystore
