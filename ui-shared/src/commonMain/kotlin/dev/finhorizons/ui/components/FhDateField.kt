@@ -12,11 +12,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.ui.strings.Strings
 import kotlinx.datetime.LocalDate
@@ -41,9 +44,17 @@ fun FhDateField(
     supportingText: (@Composable () -> Unit)? = null,
 ) {
     var showPicker by remember { mutableStateOf(false) }
+    var field by remember { mutableStateOf(TextFieldValue(value)) }
+    LaunchedEffect(value) {
+        if (field.text != value) field = TextFieldValue(value)
+    }
     OutlinedTextField(
-        value = value,
-        onValueChange = { raw -> onValueChange(maskDate(raw)) },
+        value = field,
+        onValueChange = { v ->
+            val masked = maskDate(v.text)
+            field = TextFieldValue(masked, TextRange(masked.length))
+            if (masked != value) onValueChange(masked)
+        },
         label = { Text(label) },
         singleLine = true,
         modifier = modifier,
