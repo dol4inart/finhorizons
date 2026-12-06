@@ -105,4 +105,6 @@ actual class PlatformActions(
 
     actual fun writeArchiveFiles(xlsxBytes: ByteArray): Boolean = false
 
+    actual fun setStatusBarIconsDark(dark: Boolean) {}
+
 }

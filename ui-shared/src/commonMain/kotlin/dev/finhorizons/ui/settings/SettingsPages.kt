@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -433,6 +434,33 @@ fun SettingsSubPage(
                                     }
                                 },
                             )
+                        }
+                    }
+                }
+                if (vm.recurring.isNotEmpty()) {
+                    item {
+                        FhCard(contentPadding = PaddingValues(16.dp)) {
+                            Text(Strings.t("recurring_extend_title"), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                Strings.t("recurring_extend_hint"),
+                                Modifier.padding(top = 2.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                            ) {
+                                listOf(1, 2, 3).forEach { n ->
+                                    FilledTonalButton(
+                                        onClick = {
+                                            vm.extendHorizon(n)
+                                            scope.launch { snackbarHostState.showSnackbar(Strings.t("recurring_extended")) }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    ) { Text("+$n") }
+                                }
+                            }
                         }
                     }
                 }

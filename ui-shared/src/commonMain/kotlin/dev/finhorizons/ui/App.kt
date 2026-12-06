@@ -67,6 +67,12 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
             return@FinHorizonsTheme
         }
         val vm = currentVm
+        val darkTheme = when (vm.settings.theme) {
+            "dark" -> true
+            "auto" -> androidx.compose.foundation.isSystemInDarkTheme()
+            else -> false
+        }
+        androidx.compose.runtime.SideEffect { platform.setStatusBarIconsDark(darkTheme) }
         if (!vm.onboardingDone) {
             OnboardingScreen(vm, Modifier.fillMaxSize())
             return@FinHorizonsTheme

@@ -227,7 +227,11 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     }
 
     fun extendHorizon(months: Int) {
-        val base = maxOf(today(), settings.horizonEnd ?: today())
+        val base = maxOf(
+            today(),
+            settings.horizonEnd ?: today(),
+            entries.maxOfOrNull { it.entry.date } ?: today(),
+        )
         saveSettings(settings.copy(horizonEnd = base.plus(months.toLong(), DateTimeUnit.MONTH)))
         reload()
     }

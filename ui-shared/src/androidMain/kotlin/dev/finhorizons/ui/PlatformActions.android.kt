@@ -147,4 +147,9 @@ actual class PlatformActions(
     actual fun writeArchiveFiles(xlsxBytes: ByteArray): Boolean =
         dev.finhorizons.ui.backup.AndroidBackups.writeArchiveFiles(activity, xlsxBytes)
 
+    actual fun setStatusBarIconsDark(dark: Boolean) {
+        val controller = androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        controller.isAppearanceLightStatusBars = !dark
+    }
+
 }

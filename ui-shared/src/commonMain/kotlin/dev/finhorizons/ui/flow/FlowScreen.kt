@@ -103,7 +103,7 @@ fun FlowScreen(
     var editor by remember { mutableStateOf<EntryEditorState?>(null) }
     var factFor by remember { mutableStateOf<EntryView?>(null) }
     var whatIfOpen by remember { mutableStateOf(false) }
-    var proposalsVisible by remember { mutableStateOf(true) }
+    var proposalsVisible by remember(vm.settings.horizonEnd) { mutableStateOf(true) }
 
     val today = vm.today()
     val entriesSnapshot = vm.entries.toList()
