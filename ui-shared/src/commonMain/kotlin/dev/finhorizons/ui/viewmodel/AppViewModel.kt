@@ -58,6 +58,9 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     var articleEntryCounts by mutableStateOf<Map<Long, Long>>(emptyMap())
         private set
     var proposals by mutableStateOf<List<Pair<RecurringRule, LocalDate>>>(emptyList())
+    var sandbox by mutableStateOf<List<EntryView>>(emptyList())
+    var baseMonths by mutableStateOf<List<MonthSummary>>(emptyList())
+    var analysisMonths by mutableStateOf<List<MonthSummary>>(emptyList())
         private set
     val entries = mutableStateListOf<EntryView>()
     val checks = mutableStateListOf<CheckPoint>()
@@ -259,6 +262,26 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         reload()
     }
 
+    fun addSandboxEntry(date: kotlinx.datetime.LocalDate, name: String, articleId: Long, amountK: Long, factK: Long?, note: String, group: String) {
+        repo.insertSandboxEntry(date, name, articleId, amountK, factK, note, group, repo.sandboxNextSort(date))
+        reload()
+    }
+
+    fun updateSandboxEntry(entry: Entry, name: String, articleId: Long, amountK: Long, factK: Long?, note: String, group: String, date: kotlinx.datetime.LocalDate) {
+        repo.updateSandboxEntry(entry.id, date, name, articleId, amountK, factK, note, group, entry.sortOrder)
+        reload()
+    }
+
+    fun deleteSandboxEntry(id: Long) {
+        repo.deleteSandboxEntry(id)
+        reload()
+    }
+
+    fun clearSandbox() {
+        repo.clearSandbox()
+        reload()
+    }
+
     fun archiveHorizon(): Boolean {
         val end = settings.horizonEnd ?: return false
         val exported = platform.writeArchiveFiles(exportXlsxBytes())
@@ -308,6 +331,9 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         balanceByEntryId = tl.associate { it.entry.id to (it.balancePlanK to it.balanceEffK) }
         months = FinanceEngine.monthSummaries(startK, entryList)
         months = extendMonths(months)
+        baseMonths = months
+        sandbox = repo.sandboxEntries()
+        analysisMonths = extendMonths(FinanceEngine.monthSummaries(startK, entryList + sandbox))
         monthFactSums = entries.groupBy { RuFormats.monthKey(it.entry.date) }.mapValues { (_, list) ->
             val inc = list.sumOf { it.entry.factK?.takeIf { f -> f > 0 } ?: 0L }
             val exp = list.sumOf { it.entry.factK?.takeIf { f -> f < 0 }?.let { -it } ?: 0L }

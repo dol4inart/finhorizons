@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Summarize
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.repo.CoreRepository
+import dev.finhorizons.ui.analysis.AnalysisScreen
 import dev.finhorizons.ui.flow.FlowScreen
 import dev.finhorizons.ui.onboarding.OnboardingScreen
 import dev.finhorizons.ui.pillow.PillowScreen
@@ -164,18 +166,24 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
                     NavigationBarItem(
                         selected = tab == 1,
                         onClick = { tab = 1; settingsPage = null },
-                        icon = { Icon(Icons.Default.Summarize, contentDescription = null) },
-                        label = { Text(Strings.t("summary")) },
+                        icon = { Icon(Icons.Default.QueryStats, contentDescription = null) },
+                        label = { Text(Strings.t("analysis")) },
                     )
                     NavigationBarItem(
                         selected = tab == 2,
                         onClick = { tab = 2; settingsPage = null },
-                        icon = { Icon(Icons.Default.Savings, contentDescription = null) },
-                        label = { Text(Strings.t("pillow")) },
+                        icon = { Icon(Icons.Default.Summarize, contentDescription = null) },
+                        label = { Text(Strings.t("summary")) },
                     )
                     NavigationBarItem(
                         selected = tab == 3,
                         onClick = { tab = 3; settingsPage = null },
+                        icon = { Icon(Icons.Default.Savings, contentDescription = null) },
+                        label = { Text(Strings.t("pillow")) },
+                    )
+                    NavigationBarItem(
+                        selected = tab == 4,
+                        onClick = { tab = 4; settingsPage = null },
                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                         label = { Text(Strings.t("settings")) },
                     )
@@ -185,9 +193,10 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
         ) { padding ->
             when (tab) {
                 0 -> FlowScreen(vm, snackbarHostState, scope, Modifier.padding(padding))
-                1 -> SummaryScreen(vm, Modifier.padding(padding))
-                2 -> PillowScreen(vm, Modifier.padding(padding))
-                3 -> if (settingsPage == null) {
+                1 -> AnalysisScreen(vm, Modifier.padding(padding))
+                2 -> SummaryScreen(vm, Modifier.padding(padding))
+                3 -> PillowScreen(vm, Modifier.padding(padding))
+                4 -> if (settingsPage == null) {
                     SettingsScreen(vm, snackbarHostState, scope, onNavigate = { settingsPage = it }, Modifier.padding(padding))
                 } else {
                     SettingsSubPage(vm, settingsPage!!, snackbarHostState, scope, Modifier.padding(padding))
