@@ -54,14 +54,14 @@ jobs:
         with:
           gradle-version: 8.14
 
-      - name: Build signed release APK
+      - name: Build APKs (release signed; debug = beta package)
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          env -u ANDROID_HOME -u ANDROID_SDK_ROOT gradle :app-android:assembleRelease --stacktrace
+          env -u ANDROID_HOME -u ANDROID_SDK_ROOT gradle :app-android:assembleRelease :app-android:assembleDebug --stacktrace
 
       - name: Extract changelog notes
         run: |
@@ -79,10 +79,14 @@ jobs:
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           ARGS=""
+          ASSET_GLOB="app-android/build/outputs/apk/release/*.apk"
           case "$TAG" in
-            *-beta) ARGS="--prerelease" ;;
+            *-beta)
+              ARGS="--prerelease"
+              ASSET_GLOB="app-android/build/outputs/apk/debug/*.apk"
+              ;;
           esac
           gh release create "$TAG" \
-            app-android/build/outputs/apk/release/*.apk \
+            $ASSET_GLOB \
             --title "Финансовые горизонты ${TAG}" \
             --notes-file release-notes.md $ARGS
