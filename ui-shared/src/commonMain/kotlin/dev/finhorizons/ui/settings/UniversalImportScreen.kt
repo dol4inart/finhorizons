@@ -212,7 +212,7 @@ private fun MappingSection(
         val h = headers.getOrNull(i)?.trim().orEmpty()
         return if (headerRow && h.isNotEmpty()) h else "${Strings.t("import_column")} ${i + 1}"
     }
-    LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(vertical = 8.dp)) {
+    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp)) {
         itemsIndexed(FIELDS) { _, (field, labelKey) ->
             var expanded by remember { mutableStateOf(false) }
             val required = field in REQUIRED

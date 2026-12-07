@@ -170,7 +170,7 @@ actual class PlatformActions(
                 if (isBetaTag != beta) continue
                 val version = tag.removePrefix("v").substringBefore("-beta")
                 if (compareVersions(version, current) <= 0) continue
-                val apk = Regex("\"browser_download_url\":\"([^\"]+\.apk)\"").find(chunk)?.groupValues?.get(1) ?: continue
+                val apk = Regex("\\\"browser_download_url\\\":\\\"([^\\\"]+\\.apk)\\\"").find(chunk)?.groupValues?.get(1) ?: continue
                 return@withContext UpdateInfo(version, apk)
             }
             null
