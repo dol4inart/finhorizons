@@ -1,0 +1,33 @@
+name: auto-tag
+
+on:
+  push:
+    branches: [main, beta]
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tag current version
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app-android/build.gradle.kts | head -1)
+          if [ -z "$VERSION" ]; then
+            echo "versionName not found"; exit 1
+          fi
+          SUFFIX=""
+          if [ "$GITHUB_REF_NAME" = "beta" ]; then SUFFIX="-beta"; fi
+          TAG="v${VERSION}${SUFFIX}"
+          if git ls-remote --exit-code origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "tag $TAG already exists — nothing to do"
+          else
+            git tag "$TAG"
+            git push origin "$TAG"
+            echo "created $TAG"
+          fi

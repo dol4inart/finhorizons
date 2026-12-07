@@ -113,6 +113,13 @@ fun SettingsScreen(
                 )
                 FhDivider()
                 FhSettingsRow(
+                    headline = Strings.t("import_universal"),
+                    icon = Icons.Default.TableView,
+                    onClick = { onNavigate("import_universal") },
+                    trailing = { FhChevron() },
+                )
+                FhDivider()
+                FhSettingsRow(
                     headline = Strings.t("import_master"),
                     icon = Icons.Default.TableView,
                     onClick = { onNavigate("import_master") },

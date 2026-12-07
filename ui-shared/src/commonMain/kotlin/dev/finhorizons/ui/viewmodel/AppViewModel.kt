@@ -58,6 +58,9 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     var articleEntryCounts by mutableStateOf<Map<Long, Long>>(emptyMap())
         private set
     var proposals by mutableStateOf<List<Pair<RecurringRule, LocalDate>>>(emptyList())
+    var sandbox by mutableStateOf<List<EntryView>>(emptyList())
+    var baseMonths by mutableStateOf<List<MonthSummary>>(emptyList())
+    var analysisMonths by mutableStateOf<List<MonthSummary>>(emptyList())
         private set
     val entries = mutableStateListOf<EntryView>()
     val checks = mutableStateListOf<CheckPoint>()
@@ -259,6 +262,89 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         reload()
     }
 
+    fun addSandboxEntry(date: kotlinx.datetime.LocalDate, name: String, articleId: Long, amountK: Long, factK: Long?, note: String, group: String) {
+        repo.insertSandboxEntry(date, name, articleId, amountK, factK, note, group, repo.sandboxNextSort(date))
+        dev.finhorizons.ui.AppLog.add("sandbox entry added: $date \"$name\"")
+        reload()
+    }
+
+    fun updateSandboxEntry(entry: Entry, name: String, articleId: Long, amountK: Long, factK: Long?, note: String, group: String, date: kotlinx.datetime.LocalDate) {
+        repo.updateSandboxEntry(entry.id, date, name, articleId, amountK, factK, note, group, entry.sortOrder)
+        reload()
+    }
+
+    fun deleteSandboxEntry(id: Long) {
+        repo.deleteSandboxEntry(id)
+        reload()
+    }
+
+    fun clearSandbox() {
+        dev.finhorizons.ui.AppLog.add("sandbox cleared")
+        repo.clearSandbox()
+        reload()
+    }
+
+    var pendingUpdate by mutableStateOf<dev.finhorizons.ui.UpdateInfo?>(null)
+
+    /**
+     * Applies universal xlsx import rows. Article kinds are resolved from existing entries;
+     * when an article name is used with both kinds, two articles are created ("<name> (доход)" / "<name> (расход)").
+     * unknownKinds: user answers for articles with no existing operations (name -> isIncome).
+     */
+    fun applyUniversalImport(rows: List<dev.finhorizons.core.io.UniversalRow>, unknownKinds: Map<String, Boolean>): Int {
+        val existing = repo.entries()
+        val kindByName = existing.groupBy { it.articleName.trim().lowercase() }
+            .mapValues { (_, views) ->
+                val kinds = views.map { it.articleKind }.toSet()
+                when {
+                    kinds.size == 1 -> kinds.first()
+                    else -> null
+                }
+            }
+        // resolve article id per (name, isIncome)
+        fun articleId(name: String, isIncome: Boolean): Long {
+            val key = name.trim().lowercase()
+            val existingKind = kindByName[key]
+            return if (existingKind != null && (existingKind == ArticleKind.INCOME) == isIncome) {
+                repo.ensureArticle(name, if (isIncome) 1L else -1L)
+            } else if (existingKind != null) {
+                // opposite kind of an existing article: separate suffixed article
+                val suffixed = "$name ${if (isIncome) "(доход)" else "(расход)"}"
+                repo.ensureArticle(suffixed, if (isIncome) 1L else -1L)
+            } else {
+                repo.ensureArticle(name, if (isIncome) 1L else -1L)
+            }
+        }
+
+        dev.finhorizons.ui.AppLog.add("universal import: applying ${rows.count { !it.skipped }} rows")
+        var added = 0
+        rows.filter { !it.skipped }.forEach { row ->
+            val key = row.article.trim().lowercase()
+            val existingKind = kindByName[key]
+            val isIncome = when {
+                existingKind != null -> existingKind == ArticleKind.INCOME
+                unknownKinds.containsKey(key) -> unknownKinds.getValue(key)
+                else -> (row.planK ?: row.factK ?: 0L) >= 0
+            }
+            val aid = articleId(row.article.ifBlank { "Прочие" }, isIncome)
+            val sign = if (isIncome) 1L else -1L
+            val planK = row.planK?.let { sign * kotlin.math.abs(it) } ?: 0L
+            val factK = row.factK?.let { sign * kotlin.math.abs(it) }
+            val d = row.date!!
+            repo.insertEntry(d, row.name, aid, planK, factK, row.note, "", repo.nextSortOrder(d))
+            added++
+        }
+        reload()
+        return added
+    }
+
+    suspend fun checkForUpdates(manual: Boolean): Boolean {
+        val info = platform.fetchLatestUpdate()
+        if (info != null) pendingUpdate = info
+        if (manual && info == null) return false
+        return info != null
+    }
+
     fun archiveHorizon(): Boolean {
         val end = settings.horizonEnd ?: return false
         val exported = platform.writeArchiveFiles(exportXlsxBytes())
@@ -308,6 +394,9 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         balanceByEntryId = tl.associate { it.entry.id to (it.balancePlanK to it.balanceEffK) }
         months = FinanceEngine.monthSummaries(startK, entryList)
         months = extendMonths(months)
+        baseMonths = months
+        sandbox = repo.sandboxEntries()
+        analysisMonths = extendMonths(FinanceEngine.monthSummaries(startK, entryList + sandbox.map { it.entry }))
         monthFactSums = entries.groupBy { RuFormats.monthKey(it.entry.date) }.mapValues { (_, list) ->
             val inc = list.sumOf { it.entry.factK?.takeIf { f -> f > 0 } ?: 0L }
             val exp = list.sumOf { it.entry.factK?.takeIf { f -> f < 0 }?.let { -it } ?: 0L }
@@ -344,6 +433,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         group: String,
     ) {
         repo.insertEntry(date, name, articleId, amountK, factK, note, group, repo.nextSortOrder(date))
+        dev.finhorizons.ui.AppLog.add("entry added: $date \"$name\" ${Money.formatRu(amountK)}")
         noteEdited()
         reload()
     }
@@ -355,6 +445,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     }
 
     fun deleteEntry(id: Long) {
+        dev.finhorizons.ui.AppLog.add("entry deleted: id=$id")
         repo.deleteEntry(id)
         noteEdited()
         reload()

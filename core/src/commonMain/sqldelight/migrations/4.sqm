@@ -1,0 +1,11 @@
+CREATE TABLE sandbox_entries(
+    id         INTEGER PRIMARY KEY,
+    date       TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    article_id INTEGER NOT NULL REFERENCES articles(id),
+    amount     REAL NOT NULL,
+    note       TEXT NOT NULL DEFAULT '',
+    grp        TEXT NOT NULL DEFAULT '',
+    sort_order REAL NOT NULL,
+    fact       REAL
+);

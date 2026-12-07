@@ -166,6 +166,46 @@ class CoreRepository(private val db: AppDatabase) {
         queries.deleteAllEntries()
     }
 
+    fun sandboxEntries(): List<EntryView> = queries.selectAllSandbox().executeAsList().map { it.toEntryView() }
+
+    fun insertSandboxEntry(date: LocalDate, name: String, articleId: Long, amountK: Long, factK: Long?, note: String, group: String, sortOrder: Double) {
+        queries.insertSandbox(
+            date = date.toString(),
+            name = name,
+            article_id = articleId,
+            amount = Money.toRoubles(amountK),
+            note = note,
+            grp = group,
+            sort_order = sortOrder,
+            fact = factK?.let { Money.toRoubles(it) },
+        )
+    }
+
+    fun updateSandboxEntry(id: Long, date: LocalDate, name: String, articleId: Long, amountK: Long, factK: Long?, note: String, group: String, sortOrder: Double) {
+        queries.updateSandbox(
+            date = date.toString(),
+            name = name,
+            article_id = articleId,
+            amount = Money.toRoubles(amountK),
+            note = note,
+            grp = group,
+            sort_order = sortOrder,
+            fact = factK?.let { Money.toRoubles(it) },
+            id = id,
+        )
+    }
+
+    fun deleteSandboxEntry(id: Long) {
+        queries.deleteSandbox(id)
+    }
+
+    fun clearSandbox() {
+        queries.clearSandbox()
+    }
+
+    fun sandboxNextSort(date: LocalDate): Double =
+        queries.sandboxNextSort(date.toString()).executeAsOne().toDouble()
+
     fun nextSortOrder(date: LocalDate): Double =
         (queries.maxSortOrderOnDate(date.toString()).executeAsOne() + 1.0)
 
@@ -266,9 +306,12 @@ class CoreRepository(private val db: AppDatabase) {
 
     private fun dev.finhorizons.core.db.SelectAllEntries.toEntryView() = toEntryViewShared()
 
+    private fun dev.finhorizons.core.db.SelectAllSandbox.toEntryView() = toEntryViewShared()
+
     private fun Any.toEntryViewShared(): EntryView = when (this) {
         is dev.finhorizons.core.db.SelectAllEntries -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind, article_temporal != 0L, article_critical != 0L)
         is dev.finhorizons.core.db.SelectEntriesBetween -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind, article_temporal != 0L, article_critical != 0L)
+        is dev.finhorizons.core.db.SelectAllSandbox -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind, article_temporal != 0L, article_critical != 0L)
         else -> throw IllegalStateException()
     }
 

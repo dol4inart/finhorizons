@@ -1,0 +1,92 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to release (e.g. v1.0.2)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            echo "sdk.dir=$ANDROID_HOME" > local.properties
+            exit 0
+          fi
+          curl -sSLo "$RUNNER_TEMP/cmdtools.zip" https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+          mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools"
+          unzip -q "$RUNNER_TEMP/cmdtools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools-tmp"
+          mv "$RUNNER_TEMP/android-sdk/cmdline-tools-tmp/cmdline-tools" "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
+          yes | "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" --licenses >/dev/null
+          "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-36" "build-tools;36.0.0" "platform-tools" >/dev/null
+          echo "sdk.dir=$RUNNER_TEMP/android-sdk" > local.properties
+
+      - name: Decode release keystore
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > release.keystore
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle.kts', '**/gradle/libs.versions.toml') }}
+          restore-keys: ${{ runner.os }}-gradle-
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14
+
+      - name: Build APKs (release signed; debug = beta package)
+        env:
+          KEYSTORE_FILE: ${{ github.workspace }}/release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          env -u ANDROID_HOME -u ANDROID_SDK_ROOT gradle :app-android:assembleRelease :app-android:assembleDebug --stacktrace
+
+      - name: Extract changelog notes
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          awk -v tag="## ${TAG}" '
+            $0 == tag { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          [ -s release-notes.md ] || echo "Release ${TAG}" > release-notes.md
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          ARGS=""
+          ASSET_GLOB="app-android/build/outputs/apk/release/*.apk"
+          case "$TAG" in
+            *-beta)
+              ARGS="--prerelease"
+              ASSET_GLOB="app-android/build/outputs/apk/debug/*.apk"
+              ;;
+          esac
+          gh release create "$TAG" \
+            $ASSET_GLOB \
+            --title "Финансовые горизонты ${TAG}" \
+            --notes-file release-notes.md $ARGS

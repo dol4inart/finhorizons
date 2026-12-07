@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -363,6 +366,11 @@ fun SettingsSubPage(
                     }
                 }
             }
+            "import_universal" -> {
+                item {
+                    UniversalImportScreen(vm, snackbarHostState, scope, Modifier.fillMaxSize())
+                }
+            }
             "import_master" -> {
                 item {
                     ImportMasterScreen(vm, snackbarHostState, scope, Modifier.fillMaxSize())
@@ -470,6 +478,17 @@ fun SettingsSubPage(
                 item {
                     FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
                         FhSettingsRow(
+                            headline = Strings.t("update_check"),
+                            onClick = {
+                                scope.launch {
+                                    val found = vm.checkForUpdates(manual = true)
+                                    snackbarHostState.showSnackbar(Strings.t(if (found) "update_available" else "update_none"))
+                                }
+                            },
+                            trailing = { FhChevron() },
+                        )
+                        FhDivider()
+                        FhSettingsRow(
                             headline = Strings.t("version"),
                             supporting = dev.finhorizons.ui.AppInfo.VERSION,
                             onClick = {
@@ -547,7 +566,10 @@ private fun LogsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(Strings.t("save_logs")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text("${Strings.t("logs_hint")} (${dev.finhorizons.ui.AppLog.size()})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     dev.finhorizons.ui.AppLog.dump().takeLast(2000),
