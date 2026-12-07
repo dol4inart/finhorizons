@@ -169,11 +169,30 @@ class CoreRepository(private val db: AppDatabase) {
     fun sandboxEntries(): List<EntryView> = queries.selectAllSandbox().executeAsList().map { it.toEntryView() }
 
     fun insertSandboxEntry(date: LocalDate, name: String, articleId: Long, amountK: Long, factK: Long?, note: String, group: String, sortOrder: Double) {
-        queries.insertSandbox(date.toString(), name, articleId, amountK, note, group, sortOrder, factK)
+        queries.insertSandbox(
+            date = date.toString(),
+            name = name,
+            article_id = articleId,
+            amount = Money.toRoubles(amountK),
+            note = note,
+            grp = group,
+            sort_order = sortOrder,
+            fact = factK?.let { Money.toRoubles(it) },
+        )
     }
 
     fun updateSandboxEntry(id: Long, date: LocalDate, name: String, articleId: Long, amountK: Long, factK: Long?, note: String, group: String, sortOrder: Double) {
-        queries.updateSandbox(date.toString(), name, articleId, amountK, note, group, sortOrder, factK, id)
+        queries.updateSandbox(
+            date = date.toString(),
+            name = name,
+            article_id = articleId,
+            amount = Money.toRoubles(amountK),
+            note = note,
+            grp = group,
+            sort_order = sortOrder,
+            fact = factK?.let { Money.toRoubles(it) },
+            id = id,
+        )
     }
 
     fun deleteSandboxEntry(id: Long) {
