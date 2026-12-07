@@ -363,6 +363,11 @@ fun SettingsSubPage(
                     }
                 }
             }
+            "import_universal" -> {
+                item {
+                    UniversalImportScreen(vm, snackbarHostState, scope, Modifier.fillMaxSize())
+                }
+            }
             "import_master" -> {
                 item {
                     ImportMasterScreen(vm, snackbarHostState, scope, Modifier.fillMaxSize())
