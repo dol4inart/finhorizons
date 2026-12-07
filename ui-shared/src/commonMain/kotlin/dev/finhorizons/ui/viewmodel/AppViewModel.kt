@@ -327,7 +327,8 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
             val sign = if (isIncome) 1L else -1L
             val planK = row.planK?.let { sign * kotlin.math.abs(it) } ?: 0L
             val factK = row.factK?.let { sign * kotlin.math.abs(it) }
-            repo.insertEntry(row.date!!, row.name, aid, planK, factK, row.note, "", repo.nextSortOrder(row.date))
+            val d = row.date!!
+            repo.insertEntry(d, row.name, aid, planK, factK, row.note, "", repo.nextSortOrder(d))
             added++
         }
         reload()
@@ -392,7 +393,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         months = extendMonths(months)
         baseMonths = months
         sandbox = repo.sandboxEntries()
-        analysisMonths = extendMonths(FinanceEngine.monthSummaries(startK, entryList + sandbox))
+        analysisMonths = extendMonths(FinanceEngine.monthSummaries(startK, entryList + sandbox.map { it.entry }))
         monthFactSums = entries.groupBy { RuFormats.monthKey(it.entry.date) }.mapValues { (_, list) ->
             val inc = list.sumOf { it.entry.factK?.takeIf { f -> f > 0 } ?: 0L }
             val exp = list.sumOf { it.entry.factK?.takeIf { f -> f < 0 }?.let { -it } ?: 0L }
