@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -224,14 +222,15 @@ private fun MappingSection(
     mapping: Map<String, Int>,
     onMap: (String, Int) -> Unit,
 ) {
-    val headers = grid.firstOrNull().orEmpty()
+    val firstDate = firstDateRow(grid)
+    val headers = if (headerRow && firstDate > 0) grid.getOrNull(firstDate - 1).orEmpty() else emptyList()
     val colCount = grid.maxOfOrNull { it.size } ?: 0
     fun colLabel(i: Int): String {
         val h = headers.getOrNull(i)?.trim().orEmpty()
         return if (headerRow && h.isNotEmpty()) h else "${Strings.t("import_column")} ${i + 1}"
     }
-    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp)) {
-        itemsIndexed(FIELDS) { _, (field, labelKey) ->
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        FIELDS.forEach { (field, labelKey) ->
             var expanded by remember { mutableStateOf(false) }
             val required = field in REQUIRED
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -266,19 +265,16 @@ private fun MappingSection(
     }
 }
 
-private fun suggestHeader(grid: List<List<String>>): Boolean {
-    if (grid.size < 2) return false
-    val first = grid[0]
-    val second = grid[1]
-    val dateCols = (0 until maxOf(first.size, second.size)).filter { c ->
-        UniversalImportService.parseDate(first.getOrNull(c).orEmpty()) == null &&
-            UniversalImportService.parseDate(second.getOrNull(c).orEmpty()) != null
-    }
-    return dateCols.isNotEmpty()
-}
+private fun firstDateRow(grid: List<List<String>>): Int =
+    (0 until minOf(5, grid.size)).firstOrNull { i ->
+        grid[i].any { UniversalImportService.parseDate(it.trim()) != null }
+    } ?: -1
+
+private fun suggestHeader(grid: List<List<String>>): Boolean = firstDateRow(grid) > 0
 
 private fun autoMap(grid: List<List<String>>, headerRow: Boolean): Map<String, Int> {
-    val headers = (if (headerRow) grid.firstOrNull() else null).orEmpty()
+    val firstDate = firstDateRow(grid)
+    val headers = (if (headerRow && firstDate > 0) grid.getOrNull(firstDate - 1) else null).orEmpty()
     val sample = grid.drop(if (headerRow) 1 else 0)
     fun find(pred: (String) -> Boolean): Int =
         headers.indexOfFirst(pred).takeIf { it >= 0 } ?: -1

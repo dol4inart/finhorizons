@@ -47,7 +47,13 @@ object UniversalImportService {
     }
 
     fun parse(grid: List<List<String>>, mapping: UniversalMapping): List<UniversalRow> {
-        val dataRows = if (mapping.firstRowIsHeader) grid.drop(1) else grid
+        val dataRows = if (mapping.firstRowIsHeader) {
+            val firstDate = (0 until minOf(5, grid.size))
+                .firstOrNull { i -> grid[i].any { parseDate(it.trim()) != null } } ?: 1
+            grid.drop(firstDate)
+        } else {
+            grid
+        }
         val result = mutableListOf<UniversalRow>()
         dataRows.forEachIndexed { i, row ->
             fun col(c: Int): String = row.getOrNull(c)?.trim().orEmpty()
