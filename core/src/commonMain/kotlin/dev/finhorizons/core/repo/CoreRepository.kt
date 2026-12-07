@@ -306,6 +306,8 @@ class CoreRepository(private val db: AppDatabase) {
 
     private fun dev.finhorizons.core.db.SelectAllEntries.toEntryView() = toEntryViewShared()
 
+    private fun dev.finhorizons.core.db.SelectAllSandbox.toEntryView() = toEntryViewShared()
+
     private fun Any.toEntryViewShared(): EntryView = when (this) {
         is dev.finhorizons.core.db.SelectAllEntries -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind, article_temporal != 0L, article_critical != 0L)
         is dev.finhorizons.core.db.SelectEntriesBetween -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind, article_temporal != 0L, article_critical != 0L)
