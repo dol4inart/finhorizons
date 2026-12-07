@@ -284,6 +284,56 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     var pendingUpdate by mutableStateOf<dev.finhorizons.ui.UpdateInfo?>(null)
 
+    /**
+     * Applies universal xlsx import rows. Article kinds are resolved from existing entries;
+     * when an article name is used with both kinds, two articles are created ("<name> (доход)" / "<name> (расход)").
+     * unknownKinds: user answers for articles with no existing operations (name -> isIncome).
+     */
+    fun applyUniversalImport(rows: List<dev.finhorizons.core.io.UniversalRow>, unknownKinds: Map<String, Boolean>): Int {
+        val existing = repo.entries()
+        val kindByName = existing.groupBy { it.articleName.trim().lowercase() }
+            .mapValues { (_, views) ->
+                val kinds = views.map { it.articleKind }.toSet()
+                when {
+                    kinds.size == 1 -> kinds.first()
+                    else -> null
+                }
+            }
+        // resolve article id per (name, isIncome)
+        fun articleId(name: String, isIncome: Boolean): Long {
+            val key = name.trim().lowercase()
+            val existingKind = kindByName[key]
+            return if (existingKind != null && (existingKind == ArticleKind.INCOME) == isIncome) {
+                repo.ensureArticle(name, if (isIncome) 1L else -1L)
+            } else if (existingKind != null) {
+                // opposite kind of an existing article: separate suffixed article
+                val suffixed = "$name ${if (isIncome) "(доход)" else "(расход)"}"
+                repo.ensureArticle(suffixed, if (isIncome) 1L else -1L)
+            } else {
+                repo.ensureArticle(name, if (isIncome) 1L else -1L)
+            }
+        }
+
+        var added = 0
+        rows.filter { !it.skipped }.forEach { row ->
+            val key = row.article.trim().lowercase()
+            val existingKind = kindByName[key]
+            val isIncome = when {
+                existingKind != null -> existingKind == ArticleKind.INCOME
+                unknownKinds.containsKey(key) -> unknownKinds.getValue(key)
+                else -> (row.planK ?: row.factK ?: 0L) >= 0
+            }
+            val aid = articleId(row.article.ifBlank { "Прочие" }, isIncome)
+            val sign = if (isIncome) 1L else -1L
+            val planK = row.planK?.let { sign * kotlin.math.abs(it) } ?: 0L
+            val factK = row.factK?.let { sign * kotlin.math.abs(it) }
+            repo.insertEntry(row.date!!, row.name, aid, planK, factK, row.note, "", repo.nextSortOrder(row.date))
+            added++
+        }
+        reload()
+        return added
+    }
+
     suspend fun checkForUpdates(manual: Boolean): Boolean {
         val info = platform.fetchLatestUpdate()
         if (info != null) pendingUpdate = info
