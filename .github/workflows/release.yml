@@ -2,6 +2,7 @@ name: release
 
 on:
   push:
+    branches: [main, beta]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -16,6 +17,24 @@ jobs:
   release-apk:
     runs-on: ubuntu-latest
     steps:
+      - name: Compute release tag
+        id: tag
+        run: |
+          case "${{ github.ref }}" in
+            refs/tags/*) TAG="${{ github.ref_name }}" ;;
+            refs/heads/*)
+              # repo is not checked out yet at this point: read the version from the pushed commit
+              VERSION=$(curl -sf "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/app-android/build.gradle.kts" | grep -oP 'versionName = "\K[^"]+' | head -1)
+              if [ -z "$VERSION" ]; then echo "versionName not found"; exit 1; fi
+              SUFFIX=""
+              if [ "${{ github.ref_name }}" = "beta" ]; then SUFFIX="-beta"; fi
+              TAG="v${VERSION}${SUFFIX}"
+              ;;
+            *) TAG="${{ inputs.tag }}" ;;
+          esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          case "$TAG" in *-beta) echo "beta=true" >> "$GITHUB_OUTPUT";; *) echo "beta=false" >> "$GITHUB_OUTPUT";; esac
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
@@ -54,19 +73,21 @@ jobs:
         with:
           gradle-version: 8.14
 
-      - name: Build APKs (release signed; debug = beta package)
+      - name: Build APK
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          env -u ANDROID_HOME -u ANDROID_SDK_ROOT gradle :app-android:assembleRelease :app-android:assembleDebug --stacktrace
+          TASK=":app-android:assembleRelease"
+          if [ "${{ steps.tag.outputs.beta }}" = "true" ]; then TASK=":app-android:assembleDebug"; fi
+          env -u ANDROID_HOME -u ANDROID_SDK_ROOT gradle "$TASK" --stacktrace
 
       - name: Extract changelog notes
         run: |
-          TAG="${{ inputs.tag || github.ref_name }}"
-          awk -v tag="## ${TAG}" '
+          TAG="${{ steps.tag.outputs.tag }}"
+          awk -v tag="## ${TAG#v}" '
             $0 == tag { found=1; next }
             found && /^## / { exit }
             found { print }
@@ -76,17 +97,24 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.tag || github.ref_name }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG already exists — skipping"
+            exit 0
+          fi
           ARGS=""
           ASSET_GLOB="app-android/build/outputs/apk/release/*.apk"
-          case "$TAG" in
-            *-beta)
-              ARGS="--prerelease"
-              ASSET_GLOB="app-android/build/outputs/apk/debug/*.apk"
-              ;;
-          esac
+          if [ "${{ steps.tag.outputs.beta }}" = "true" ]; then
+            ARGS="--prerelease"
+            ASSET_GLOB="app-android/build/outputs/apk/debug/*.apk"
+          fi
+          CREATE_ARGS=$ARGS
+          # tag may not exist yet (branch push) — create it pointing at this commit
+          if ! git ls-remote --exit-code origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            CREATE_ARGS="$CREATE_ARGS --target ${{ github.sha }}"
+          fi
           gh release create "$TAG" \
             $ASSET_GLOB \
             --title "Финансовые горизонты ${TAG}" \
-            --notes-file release-notes.md $ARGS
+            --notes-file release-notes.md $CREATE_ARGS
