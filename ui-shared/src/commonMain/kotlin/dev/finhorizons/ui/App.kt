@@ -79,6 +79,23 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
             OnboardingScreen(vm, Modifier.fillMaxSize())
             return@FinHorizonsTheme
         }
+        LaunchedEffect(vm) {
+            vm.checkForUpdates(manual = false)
+        }
+        vm.pendingUpdate?.let { info ->
+            FhAlertDialog(
+                onDismissRequest = { vm.pendingUpdate = null },
+                title = { Text(Strings.t("update_available")) },
+                text = { Text("v${info.version}") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        vm.pendingUpdate = null
+                        platform.installUpdate(info)
+                    }) { Text(Strings.t("update_download")) }
+                },
+                dismissButton = { TextButton(onClick = { vm.pendingUpdate = null }) { Text(Strings.t("update_later")) } },
+            )
+        }
         if (vm.securityPinSet && !vm.unlocked) {
             FinHorizonsTheme(vm.settings.theme, vm.settings.dynamicColor) {
                 LockScreen(vm, Modifier.fillMaxSize())

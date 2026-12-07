@@ -152,4 +152,68 @@ actual class PlatformActions(
         controller.isAppearanceLightStatusBars = !dark
     }
 
+    actual suspend fun fetchLatestUpdate(): UpdateInfo? = withContext(Dispatchers.IO) {
+        try {
+            val beta = activity.packageName.endsWith(".beta")
+            val url = java.net.URL("https://api.github.com/repos/dol4inart/finhorizons/releases?per_page=30")
+            val conn = url.openConnection() as java.net.HttpURLConnection
+            conn.setRequestProperty("User-Agent", "finhorizons-android")
+            conn.connectTimeout = 10000
+            conn.readTimeout = 10000
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            val current = dev.finhorizons.ui.AppInfo.VERSION
+            val releases = body.split("\"tag_name\":").drop(1)
+            for (chunk in releases) {
+                val tag = Regex("^\"([^\"]+)\"").find(chunk.trim())?.groupValues?.get(1) ?: continue
+                val isBetaTag = tag.contains("-beta")
+                if (isBetaTag != beta) continue
+                val version = tag.removePrefix("v").substringBefore("-beta")
+                if (compareVersions(version, current) <= 0) continue
+                val apk = Regex("\"browser_download_url\":\"([^\"]+\.apk)\"").find(chunk)?.groupValues?.get(1) ?: continue
+                return@withContext UpdateInfo(version, apk)
+            }
+            null
+        } catch (e: Throwable) {
+            dev.finhorizons.ui.AppLog.add("update check failed: $e")
+            null
+        }
+    }
+
+    private fun compareVersions(a: String, b: String): Int {
+        val pa = a.split('.').map { it.toIntOrNull() ?: 0 }
+        val pb = b.split('.').map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(pa.size, pb.size)) {
+            val x = pa.getOrNull(i) ?: 0
+            val y = pb.getOrNull(i) ?: 0
+            if (x != y) return x.compareTo(y)
+        }
+        return 0
+    }
+
+    actual fun installUpdate(info: UpdateInfo) {
+        val appContext = activity.applicationContext
+        Thread {
+            try {
+                val conn = java.net.URL(info.apkUrl).openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 15000
+                conn.readTimeout = 60000
+                val file = java.io.File(appContext.cacheDir, "finhorizons-${info.version}.apk")
+                conn.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
+                conn.disconnect()
+                val uri = androidx.core.content.FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
+                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                activity.startActivity(intent)
+            } catch (e: Throwable) {
+                dev.finhorizons.ui.AppLog.add("update download failed: $e")
+                activity.runOnUiThread {
+                    android.widget.Toast.makeText(appContext, dev.finhorizons.ui.strings.Strings.t("update_download_failed"), android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
 }

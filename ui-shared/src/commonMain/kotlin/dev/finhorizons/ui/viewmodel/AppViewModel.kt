@@ -282,6 +282,15 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         reload()
     }
 
+    var pendingUpdate by mutableStateOf<dev.finhorizons.ui.UpdateInfo?>(null)
+
+    suspend fun checkForUpdates(manual: Boolean): Boolean {
+        val info = platform.fetchLatestUpdate()
+        if (info != null) pendingUpdate = info
+        if (manual && info == null) return false
+        return info != null
+    }
+
     fun archiveHorizon(): Boolean {
         val end = settings.horizonEnd ?: return false
         val exported = platform.writeArchiveFiles(exportXlsxBytes())

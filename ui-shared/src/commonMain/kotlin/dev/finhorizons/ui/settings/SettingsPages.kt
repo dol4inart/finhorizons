@@ -470,6 +470,17 @@ fun SettingsSubPage(
                 item {
                     FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
                         FhSettingsRow(
+                            headline = Strings.t("update_check"),
+                            onClick = {
+                                scope.launch {
+                                    val found = vm.checkForUpdates(manual = true)
+                                    snackbarHostState.showSnackbar(Strings.t(if (found) "update_available" else "update_none"))
+                                }
+                            },
+                            trailing = { FhChevron() },
+                        )
+                        FhDivider()
+                        FhSettingsRow(
                             headline = Strings.t("version"),
                             supporting = dev.finhorizons.ui.AppInfo.VERSION,
                             onClick = {
