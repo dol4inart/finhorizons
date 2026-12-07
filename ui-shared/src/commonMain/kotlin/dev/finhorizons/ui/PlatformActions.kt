@@ -21,4 +21,8 @@ expect class PlatformActions {
     fun quickWidgetSupported(): Boolean
     fun writeArchiveFiles(xlsxBytes: ByteArray): Boolean
     fun setStatusBarIconsDark(dark: Boolean)
+    suspend fun fetchLatestUpdate(): UpdateInfo?
+    fun installUpdate(info: UpdateInfo)
 }
+
+data class UpdateInfo(val version: String, val apkUrl: String)

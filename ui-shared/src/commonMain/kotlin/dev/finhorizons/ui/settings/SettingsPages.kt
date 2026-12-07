@@ -363,6 +363,11 @@ fun SettingsSubPage(
                     }
                 }
             }
+            "import_universal" -> {
+                item {
+                    UniversalImportScreen(vm, snackbarHostState, scope, Modifier.fillMaxSize())
+                }
+            }
             "import_master" -> {
                 item {
                     ImportMasterScreen(vm, snackbarHostState, scope, Modifier.fillMaxSize())
@@ -469,6 +474,17 @@ fun SettingsSubPage(
                 item { FhSectionHeader(Strings.t("about")) }
                 item {
                     FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        FhSettingsRow(
+                            headline = Strings.t("update_check"),
+                            onClick = {
+                                scope.launch {
+                                    val found = vm.checkForUpdates(manual = true)
+                                    snackbarHostState.showSnackbar(Strings.t(if (found) "update_available" else "update_none"))
+                                }
+                            },
+                            trailing = { FhChevron() },
+                        )
+                        FhDivider()
                         FhSettingsRow(
                             headline = Strings.t("version"),
                             supporting = dev.finhorizons.ui.AppInfo.VERSION,

@@ -478,7 +478,7 @@ data class EntryEditorState(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -> Unit, onSave: () -> Unit) {
+fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -> Unit, onSave: () -> Unit, sandbox: Boolean = false) {
     val existing = state.entry
     var dateText by remember { mutableStateOf(if (existing != null) RuFormats.formatDate(existing.entry.date) else RuFormats.formatDate(state.date)) }
     var name by remember { mutableStateOf(existing?.entry?.name ?: "") }
@@ -564,9 +564,17 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
                 val factK = rawFactK?.let { sign * kotlin.math.abs(it) }
                 val group = existing?.entry?.group ?: ""
                 if (existing == null) {
-                    vm.addEntry(date, name, articleId, planK, factK, note, group)
+                    if (sandbox) {
+                        vm.addSandboxEntry(date, name, articleId, planK, factK, note, group)
+                    } else {
+                        vm.addEntry(date, name, articleId, planK, factK, note, group)
+                    }
                 } else {
-                    vm.updateEntry(existing.entry, name, articleId, planK, factK, note, group, date)
+                    if (sandbox) {
+                        vm.updateSandboxEntry(existing.entry, name, articleId, planK, factK, note, group, date)
+                    } else {
+                        vm.updateEntry(existing.entry, name, articleId, planK, factK, note, group, date)
+                    }
                 }
                 onSave()
             }) { Text(Strings.t("save")) }

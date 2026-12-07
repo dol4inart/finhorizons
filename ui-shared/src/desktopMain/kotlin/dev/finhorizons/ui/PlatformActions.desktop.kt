@@ -107,4 +107,8 @@ actual class PlatformActions(
 
     actual fun setStatusBarIconsDark(dark: Boolean) {}
 
+    actual suspend fun fetchLatestUpdate(): UpdateInfo? = null
+
+    actual fun installUpdate(info: UpdateInfo) {}
+
 }
