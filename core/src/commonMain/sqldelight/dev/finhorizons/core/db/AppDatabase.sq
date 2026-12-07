@@ -186,6 +186,18 @@ SELECT value FROM sync_meta WHERE key = :key;
 setSync:
 INSERT OR REPLACE INTO sync_meta(key, value) VALUES(:key, :value);
 
+CREATE TABLE sandbox_entries(
+    id         INTEGER PRIMARY KEY,
+    date       TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    article_id INTEGER NOT NULL REFERENCES articles(id),
+    amount     REAL NOT NULL,
+    note       TEXT NOT NULL DEFAULT '',
+    grp        TEXT NOT NULL DEFAULT '',
+    sort_order REAL NOT NULL,
+    fact       REAL
+);
+
 selectAllSandbox:
 SELECT s.id, s.date, s.name, s.article_id, s.amount, s.note, s.grp, s.sort_order, s.fact,
        a.name AS article_name, a.kind AS article_kind, a.temporal AS article_temporal, a.critical AS article_critical
