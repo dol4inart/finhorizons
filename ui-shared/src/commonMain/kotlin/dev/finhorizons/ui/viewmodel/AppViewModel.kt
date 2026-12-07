@@ -286,6 +286,23 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     var pendingUpdate by mutableStateOf<dev.finhorizons.ui.UpdateInfo?>(null)
 
+    /** Download progress of the pending update APK, -1 = not downloading. */
+    var updateProgress by mutableStateOf(-1)
+
+    fun startUpdateDownload() {
+        val info = pendingUpdate ?: return
+        updateProgress = 0
+        dev.finhorizons.ui.AppLog.add("update download start: v${info.version}")
+        platform.installUpdate(
+            info,
+            onProgress = { updateProgress = it },
+            onError = {
+                updateProgress = -1
+                dev.finhorizons.ui.AppLog.add("update download error: $it")
+            },
+        )
+    }
+
     /**
      * Applies universal xlsx import rows. Article kinds are resolved from existing entries;
      * when an article name is used with both kinds, two articles are created ("<name> (доход)" / "<name> (расход)").

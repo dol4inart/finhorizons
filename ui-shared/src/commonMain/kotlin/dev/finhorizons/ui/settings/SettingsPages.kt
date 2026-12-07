@@ -371,11 +371,6 @@ fun SettingsSubPage(
                     UniversalImportScreen(vm, snackbarHostState, scope, Modifier.fillMaxSize())
                 }
             }
-            "import_master" -> {
-                item {
-                    ImportMasterScreen(vm, snackbarHostState, scope, Modifier.fillMaxSize())
-                }
-            }
             "articles" -> {
                 item { FhSectionHeader(Strings.t("articles")) }
                 item {
@@ -599,7 +594,7 @@ private fun ArticleDialog(vm: AppViewModel, article: Article?, onDismiss: () -> 
         title = { Text(if (article == null) Strings.t("add_article") else Strings.t("edit_entry")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text(Strings.t("name")) }, singleLine = true)
+                OutlinedTextField(name, { name = it }, label = { Text(Strings.t("name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = kind == ArticleKind.INCOME, onClick = { kind = ArticleKind.INCOME })
                     Text(Strings.t("income"))
@@ -640,8 +635,8 @@ private fun CheckDialog(vm: AppViewModel, check: CheckPoint?, onDismiss: () -> U
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FhDateField(date, { date = it }, Strings.t("date"), Modifier.fillMaxWidth())
-                OutlinedTextField(title, { title = it }, label = { Text(Strings.t("title")) }, singleLine = true)
-                OutlinedTextField(note, { note = it }, label = { Text(Strings.t("note")) })
+                OutlinedTextField(title, { title = it }, label = { Text(Strings.t("title")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(note, { note = it }, label = { Text(Strings.t("note")) }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
@@ -681,17 +676,17 @@ private fun RuleDialog(vm: AppViewModel, rule: RecurringRule?, onDismiss: () -> 
                         vm.articles.forEach { a -> DropdownMenuItem(text = { Text(a.name) }, onClick = { article = a.name; articleExpanded = false }) }
                     }
                 }
-                OutlinedTextField(name, { name = it }, label = { Text(Strings.t("name")) }, singleLine = true)
-                OutlinedTextField(amount, { amount = it }, label = { Text("${Strings.t("amount")}, ₽") }, singleLine = true)
+                OutlinedTextField(name, { name = it }, label = { Text(Strings.t("name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(amount, { amount = it }, label = { Text("${Strings.t("amount")}, ₽") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 ExposedDropdownMenuBox(expanded = periodExpanded, onExpandedChange = { periodExpanded = it }) {
                     OutlinedTextField(period.raw, {}, label = { Text(Strings.t("period")) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(periodExpanded) }, modifier = Modifier.fillMaxWidth().menuAnchor(), readOnly = true)
                     androidx.compose.material3.DropdownMenu(expanded = periodExpanded, onDismissRequest = { periodExpanded = false }) {
                         RecurringPeriod.values().forEach { p -> DropdownMenuItem(text = { Text(p.raw) }, onClick = { period = p; periodExpanded = false }) }
                     }
                 }
-                OutlinedTextField(everyN, { everyN = it }, label = { Text(Strings.t("every_n")) }, singleLine = true)
+                OutlinedTextField(everyN, { everyN = it }, label = { Text(Strings.t("every_n")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 FhDateField(start, { start = it }, Strings.t("start_date"), Modifier.fillMaxWidth())
-                OutlinedTextField(note, { note = it }, label = { Text(Strings.t("note")) })
+                OutlinedTextField(note, { note = it }, label = { Text(Strings.t("note")) }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
