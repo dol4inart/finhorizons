@@ -51,8 +51,10 @@ actual object XlsxIO {
             }
         }
         val docFactory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
-        fun parse(name: String): Element =
-            docFactory.newDocumentBuilder().parse(ByteArrayInputStream(entries[name])).documentElement
+        fun parse(name: String): Element {
+            val bytes = entries[name] ?: throw IllegalStateException("повреждённый XLSX: отсутствует $name")
+            return docFactory.newDocumentBuilder().parse(ByteArrayInputStream(bytes)).documentElement
+        }
 
         val sharedStrings = entries["xl/sharedStrings.xml"]?.let { xml ->
             val root = docFactory.newDocumentBuilder().parse(ByteArrayInputStream(xml)).documentElement
@@ -83,6 +85,7 @@ actual object XlsxIO {
             val rid = sheetEl.getAttributeNS(NS_R, "id")
             val target = relTargets[rid] ?: "worksheets/sheet${i + 1}.xml"
             val path = if (target.startsWith("/")) target.removePrefix("/") else "xl/$target"
+            if (entries[path] == null) return@map XlsxSheet(name, emptyList())
             val sheetXml = parse(path)
             val rows = mutableListOf<List<XlsxCell>>()
             sheetXml.getElementsByTagNameNS(NS, "row").let { rowList ->

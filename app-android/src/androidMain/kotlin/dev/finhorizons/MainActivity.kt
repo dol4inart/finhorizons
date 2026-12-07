@@ -44,6 +44,12 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LogStore.install(this)
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            LogStore.writeCrash(this, e, AppLog.dump())
+            defaultHandler?.uncaughtException(t, e)
+        }
         Choreographer.getInstance().postFrameCallback(frameCallback)
         AppLog.add("app start v${AppInfo.VERSION}")
         applyHighRefreshRate()

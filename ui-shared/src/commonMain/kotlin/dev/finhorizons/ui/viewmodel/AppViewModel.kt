@@ -264,6 +264,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     fun addSandboxEntry(date: kotlinx.datetime.LocalDate, name: String, articleId: Long, amountK: Long, factK: Long?, note: String, group: String) {
         repo.insertSandboxEntry(date, name, articleId, amountK, factK, note, group, repo.sandboxNextSort(date))
+        dev.finhorizons.ui.AppLog.add("sandbox entry added: $date \"$name\"")
         reload()
     }
 
@@ -278,6 +279,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     }
 
     fun clearSandbox() {
+        dev.finhorizons.ui.AppLog.add("sandbox cleared")
         repo.clearSandbox()
         reload()
     }
@@ -314,6 +316,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
             }
         }
 
+        dev.finhorizons.ui.AppLog.add("universal import: applying ${rows.count { !it.skipped }} rows")
         var added = 0
         rows.filter { !it.skipped }.forEach { row ->
             val key = row.article.trim().lowercase()
@@ -430,6 +433,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         group: String,
     ) {
         repo.insertEntry(date, name, articleId, amountK, factK, note, group, repo.nextSortOrder(date))
+        dev.finhorizons.ui.AppLog.add("entry added: $date \"$name\" ${Money.formatRu(amountK)}")
         noteEdited()
         reload()
     }
@@ -441,6 +445,7 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     }
 
     fun deleteEntry(id: Long) {
+        dev.finhorizons.ui.AppLog.add("entry deleted: id=$id")
         repo.deleteEntry(id)
         noteEdited()
         reload()

@@ -74,17 +74,26 @@ fun UniversalImportScreen(
         scope.launch {
             val picked = withContext(Dispatchers.IO) { vm.platform.pickBytes("*/*") }
             if (picked != null) {
-                val g = withContext(Dispatchers.Default) {
-                    UniversalImportService.grid(XlsxIO.read(picked.second))
-                }
-                if (g.isEmpty()) {
-                    snackbarHostState.showSnackbar(Strings.t("import_empty"))
-                } else {
-                    grid = g
-                    rows = null
-                    // auto-suggest header: second row has parseable date, first doesn't
-                    headerRow = suggestHeader(g)
-                    mapping = autoMap(g, headerRow)
+                dev.finhorizons.ui.AppLog.add("universal import: file picked \"${picked.first}\" (${picked.second.size} bytes)")
+                try {
+                    val g = withContext(Dispatchers.Default) {
+                        UniversalImportService.grid(XlsxIO.read(picked.second))
+                    }
+                    if (g.isEmpty()) {
+                        dev.finhorizons.ui.AppLog.add("universal import: no sheets/rows")
+                        snackbarHostState.showSnackbar(Strings.t("import_empty"))
+                    } else {
+                        dev.finhorizons.ui.AppLog.add("universal import: grid ${g.size} rows x ${g.maxOfOrNull { it.size } ?: 0} cols")
+                        grid = g
+                        rows = null
+                        // auto-suggest header: second row has parseable date, first doesn't
+                        headerRow = suggestHeader(g)
+                        mapping = autoMap(g, headerRow)
+                        dev.finhorizons.ui.AppLog.add("universal import: headerRow=$headerRow, autoMap=$mapping")
+                    }
+                } catch (e: Throwable) {
+                    dev.finhorizons.ui.AppLog.exception("universal import: failed to read file", e)
+                    snackbarHostState.showSnackbar(Strings.t("import_read_failed"))
                 }
             }
             busy = false
@@ -147,7 +156,10 @@ fun UniversalImportScreen(
                 },
                 enabled = ready,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            ) { Text(Strings.t("onboarding_next")) }
+            ) {
+                dev.finhorizons.ui.AppLog.add("universal import: parse with mapping=$mapping headerRow=$headerRow")
+                Text(Strings.t("onboarding_next"))
+            }
         } else {
             // summary + unknown article kinds + apply
             val ok = parsed.filter { !it.skipped }
@@ -184,10 +196,16 @@ fun UniversalImportScreen(
             if (ok.isNotEmpty()) {
                 FilledTonalButton(
                     onClick = {
-                        val added = vm.applyUniversalImport(ok, unknownKinds)
-                        rows = null
-                        grid = null
-                        scope.launch { snackbarHostState.showSnackbar("${Strings.t("import_db_done")}: $added") }
+                        try {
+                            val added = vm.applyUniversalImport(ok, unknownKinds)
+                            dev.finhorizons.ui.AppLog.add("universal import: applied $added rows, unknownKinds=$unknownKinds")
+                            rows = null
+                            grid = null
+                            scope.launch { snackbarHostState.showSnackbar("${Strings.t("import_db_done")}: $added") }
+                        } catch (e: Throwable) {
+                            dev.finhorizons.ui.AppLog.exception("universal import: apply failed", e)
+                            scope.launch { snackbarHostState.showSnackbar(Strings.t("import_read_failed")) }
+                        }
                     },
                     enabled = unknown.all { unknownKinds.containsKey(it) },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
