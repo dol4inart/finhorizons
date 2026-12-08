@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,10 +16,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,7 +46,6 @@ import dev.finhorizons.ui.viewmodel.AppViewModel
 fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     var editor by remember { mutableStateOf<EntryEditorState?>(null) }
     var deleteTarget by remember { mutableStateOf<EntryView?>(null) }
-    var resetConfirm by remember { mutableStateOf(false) }
 
     val base = vm.entries.toList()
     val sandbox = vm.sandbox.toList()
@@ -70,29 +70,6 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = 96.dp),
         ) {
-            item {
-                val cs = MaterialTheme.colorScheme
-                FhCard(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = cs.tertiaryContainer,
-                    contentPadding = PaddingValues(12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Science, contentDescription = null, tint = cs.onTertiaryContainer)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(Strings.t("analysis_title"), color = cs.onTertiaryContainer, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "${Strings.t("analysis_experiments")}: ${sandbox.size}",
-                                color = cs.onTertiaryContainer,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        OutlinedButton(onClick = { resetConfirm = true }, enabled = sandbox.isNotEmpty()) {
-                            Text(Strings.t("analysis_reset"))
-                        }
-                    }
-                }
-            }
             byMonth.forEach { (monthKey, monthEntries) ->
                 item(key = "m-$monthKey") {
                     val merged = vm.analysisMonths.firstOrNull { it.month == monthKey }
@@ -186,6 +163,37 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(Strings.t("cancel")) } },
         )
     }
+}
+
+/** Compact sandbox banner for the app top bar: experiments count + opaque reset button. */
+@Composable
+fun AnalysisSandboxHeader(vm: AppViewModel, modifier: Modifier = Modifier) {
+    var resetConfirm by remember { mutableStateOf(false) }
+    val cs = MaterialTheme.colorScheme
+    val count = vm.sandbox.size
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            Icons.Default.Science,
+            contentDescription = null,
+            tint = cs.onSurfaceVariant,
+            modifier = Modifier.height(16.dp),
+        )
+        Text(
+            "${Strings.t("analysis_experiments")}: $count",
+            style = MaterialTheme.typography.labelMedium,
+            color = cs.onSurfaceVariant,
+            modifier = Modifier.padding(start = 6.dp),
+        )
+        FilledTonalButton(
+            onClick = { resetConfirm = true },
+            enabled = count > 0,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+            modifier = Modifier.padding(start = 8.dp),
+        ) {
+            Text(Strings.t("analysis_reset"), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+
     if (resetConfirm) {
         FhAlertDialog(
             onDismissRequest = { resetConfirm = false },

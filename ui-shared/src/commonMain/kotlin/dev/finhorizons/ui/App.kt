@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.repo.CoreRepository
 import dev.finhorizons.ui.analysis.AnalysisScreen
+import dev.finhorizons.ui.analysis.AnalysisSandboxHeader
 import dev.finhorizons.ui.flow.FlowScreen
 import dev.finhorizons.ui.onboarding.OnboardingScreen
 import dev.finhorizons.ui.pillow.PillowScreen
@@ -175,7 +176,7 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
             "about" -> Strings.t("about")
             else -> when (tab) {
                 0 -> Strings.t("flow")
-                1 -> Strings.t("summary")
+                1 -> Strings.t("analysis")
                 2 -> Strings.t("pillow")
                 else -> Strings.t("settings")
             }
@@ -197,6 +198,10 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
                         }
                     }
                     Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+                    if (settingsPage == null && tab == 1) {
+                        Spacer(Modifier.weight(1f))
+                        AnalysisSandboxHeader(vm, Modifier.padding(end = 4.dp))
+                    }
                 }
             },
             bottomBar = {
