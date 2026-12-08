@@ -75,22 +75,6 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = 96.dp),
         ) {
-            item(key = "analysis-header") {
-                // Thin inline header (Cushion-style): scrolls away with the list, no pinned space
-                Row(
-                    Modifier
-                        // No statusBarsPadding here: the Scaffold already provides the status-bar
-                        // inset to content when the pinned top bar is empty; adding it again
-                        // created a pinned empty band at the top of the tab.
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(Strings.t("analysis"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                    Spacer(Modifier.weight(1f))
-                    AnalysisSandboxHeader(vm)
-                }
-            }
             byMonth.forEach { (monthKey, monthEntries) ->
                 item(key = "m-$monthKey") {
                     val merged = vm.analysisMonths.firstOrNull { it.month == monthKey }
