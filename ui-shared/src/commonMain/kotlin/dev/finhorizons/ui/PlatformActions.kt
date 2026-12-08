@@ -25,4 +25,4 @@ expect class PlatformActions {
     fun installUpdate(info: UpdateInfo, onProgress: (Int) -> Unit, onError: (String) -> Unit)
 }
 
-data class UpdateInfo(val version: String, val apkUrl: String)
+data class UpdateInfo(val version: String, val apkUrl: String, val notes: String = "")

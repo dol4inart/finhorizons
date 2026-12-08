@@ -506,7 +506,7 @@ fun SettingsSubPage(
                 item { FhSectionHeader(Strings.t("changelog")) }
                 item {
                     FhCard(contentPadding = PaddingValues(vertical = 4.dp)) {
-                        dev.finhorizons.ui.AppInfo.CHANGELOG.forEach { entry ->
+                        dev.finhorizons.ui.AppInfo.RECENT_CHANGELOG.forEach { entry ->
                             Text(
                                 entry,
                                 Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
