@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -29,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +64,26 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         combined.groupBy { RuFormats.monthKey(it.entry.date) }.toSortedMap()
     }
 
+    // On open, scroll to today (or the first upcoming day)
+    val listState = rememberLazyListState()
+    LaunchedEffect(Unit) {
+        if (combined.isNotEmpty()) {
+            val today = vm.today()
+            var index = 1 // 0 = sandbox plate
+            var target = -1
+            outer@ for ((_, monthEntries) in byMonth) {
+                index++ // month header
+                val byDay = monthEntries.groupBy { it.entry.date }.toSortedMap()
+                for ((date, _) in byDay) {
+                    if (date >= today) { target = index; break@outer }
+                    index++
+                }
+            }
+            if (target == -1) target = index - 1
+            if (target >= 0) listState.scrollToItem(target)
+        }
+    }
+
     Scaffold(
         modifier,
         // The outer app Scaffold already applies status-bar insets; this inner Scaffold (used only
@@ -77,6 +99,7 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
+            state = listState,
             contentPadding = PaddingValues(bottom = 96.dp),
         ) {
             item(key = "sandbox-plate") {
