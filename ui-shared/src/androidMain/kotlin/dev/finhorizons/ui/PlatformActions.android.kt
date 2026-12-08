@@ -171,7 +171,9 @@ actual class PlatformActions(
                 val version = tag.removePrefix("v").substringBefore("-beta")
                 if (compareVersions(version, current) <= 0) continue
                 val apk = Regex("\\\"browser_download_url\\\":\\\"([^\\\"]+\\.apk)\\\"").find(chunk)?.groupValues?.get(1) ?: continue
-                return@withContext UpdateInfo(version, apk)
+                val rawNotes = Regex("\\\"body\\\":\\\"(.*?)\\\",\\\"draft\\\"").find(chunk)?.groupValues?.get(1) ?: ""
+                val notes = rawNotes.replace("\\n", "\n").replace("\\\"", "\"")
+                return@withContext UpdateInfo(version, apk, notes)
             }
             null
         } catch (e: Throwable) {
