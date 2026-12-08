@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,8 +79,10 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                 // Thin inline header (Cushion-style): scrolls away with the list, no pinned space
                 Row(
                     Modifier
+                        // No statusBarsPadding here: the Scaffold already provides the status-bar
+                        // inset to content when the pinned top bar is empty; adding it again
+                        // created a pinned empty band at the top of the tab.
                         .fillMaxWidth()
-                        .statusBarsPadding()
                         .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
