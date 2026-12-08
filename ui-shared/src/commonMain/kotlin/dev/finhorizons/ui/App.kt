@@ -193,8 +193,8 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
                         .padding(
                             start = 20.dp,
                             end = 8.dp,
-                            top = if (compact) 4.dp else 16.dp,
-                            bottom = if (compact) 2.dp else 10.dp,
+                            top = if (compact) 2.dp else 16.dp,
+                            bottom = if (compact) 0.dp else 10.dp,
                         ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -202,11 +202,14 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
                         IconButton(onClick = { settingsPage = null }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Strings.t("back"), tint = MaterialTheme.colorScheme.onBackground)
                         }
-                    }
-                    Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
-                    if (settingsPage == null && tab == 1) {
+                        Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+                    } else if (tab == 1) {
+                        // Analysis: single thin header line — sandbox info only, no large title
+                        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
                         Spacer(Modifier.weight(1f))
                         AnalysisSandboxHeader(vm, Modifier.padding(end = 4.dp))
+                    } else {
+                        Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
                     }
                 }
             },
