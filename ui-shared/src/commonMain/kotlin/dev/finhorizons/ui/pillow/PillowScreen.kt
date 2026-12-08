@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -106,7 +107,7 @@ private fun PillowStartDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${Strings.t("pillow_balance")}: ${vm.money(vm.pillowBalance)}")
-                OutlinedTextField(start, { start = it }, label = { Text("${Strings.t("pillow_start")}, ₽") }, singleLine = true)
+                OutlinedTextField(start, { start = it }, label = { Text("${Strings.t("pillow_start")}, ₽") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text(Strings.t("pillow_hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
@@ -130,9 +131,9 @@ private fun PillowOpDialog(vm: AppViewModel, op: PillowOp?, onDismiss: () -> Uni
         title = { Text(if (op == null) Strings.t("add_pillow_op") else Strings.t("edit_entry")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(date, { date = it }, label = { Text(Strings.t("date")) }, singleLine = true)
-                OutlinedTextField(amount, { amount = it }, label = { Text("${Strings.t("amount")}, ₽ (>0 — ${Strings.t("pillow_in")}, <0 — ${Strings.t("pillow_out")})") }, singleLine = true)
-                OutlinedTextField(note, { note = it }, label = { Text(Strings.t("note")) })
+                OutlinedTextField(date, { date = it }, label = { Text(Strings.t("date")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(amount, { amount = it }, label = { Text("${Strings.t("amount")}, ₽ (>0 — ${Strings.t("pillow_in")}, <0 — ${Strings.t("pillow_out")})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(note, { note = it }, label = { Text(Strings.t("note")) }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {

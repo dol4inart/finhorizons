@@ -191,7 +191,7 @@ actual class PlatformActions(
         return 0
     }
 
-    actual fun installUpdate(info: UpdateInfo) {
+    actual fun installUpdate(info: UpdateInfo, onProgress: (Int) -> Unit, onError: (String) -> Unit) {
         val appContext = activity.applicationContext
         Thread {
             try {
@@ -199,8 +199,20 @@ actual class PlatformActions(
                 conn.connectTimeout = 15000
                 conn.readTimeout = 60000
                 val file = java.io.File(appContext.cacheDir, "finhorizons-${info.version}.apk")
-                conn.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
+                val total = conn.contentLength.toLong()
+                var copied = 0L
+                conn.inputStream.use { input -> file.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        copied += n
+                        if (total > 0) onProgress(((copied * 100) / total).toInt().coerceIn(0, 100))
+                    }
+                } }
                 conn.disconnect()
+                onProgress(100)
                 val uri = androidx.core.content.FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
                 val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, "application/vnd.android.package-archive")
@@ -209,9 +221,7 @@ actual class PlatformActions(
                 activity.startActivity(intent)
             } catch (e: Throwable) {
                 dev.finhorizons.ui.AppLog.add("update download failed: $e")
-                activity.runOnUiThread {
-                    android.widget.Toast.makeText(appContext, dev.finhorizons.ui.strings.Strings.t("update_download_failed"), android.widget.Toast.LENGTH_LONG).show()
-                }
+                onError(e.message ?: "error")
             }
         }.start()
     }
