@@ -1,10 +1,15 @@
 package dev.finhorizons.ui.analysis
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,13 +35,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.finance.FinanceEngine
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.model.EntryView
 import dev.finhorizons.ui.components.FhAlertDialog
 import dev.finhorizons.ui.components.FhCard
-import dev.finhorizons.ui.components.FhSectionHeader
 import dev.finhorizons.ui.flow.EntryEditorDialog
 import dev.finhorizons.ui.flow.EntryEditorState
 import dev.finhorizons.ui.strings.Strings
@@ -68,7 +73,7 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(bottom = 96.dp),
+            contentPadding = PaddingValues(top = 2.dp, bottom = 96.dp),
         ) {
             byMonth.forEach { (monthKey, monthEntries) ->
                 item(key = "m-$monthKey") {
@@ -76,7 +81,7 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                     val baseM = vm.baseMonths.firstOrNull { it.month == monthKey }
                     val delta = if (merged != null && baseM != null) merged.endEffK - baseM.endEffK else 0L
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                        FhSectionHeader(vm.monthLabel(monthKey))
+                        AnalysisMonthHeader(vm.monthLabel(monthKey))
                         if (merged != null) {
                             Text(
                                 "${Strings.t("month_income")}: ${vm.money(merged.incomePlanK)} / ${vm.money(merged.incomeEffK)}" +
@@ -206,6 +211,28 @@ fun AnalysisSandboxHeader(vm: AppViewModel, modifier: Modifier = Modifier) {
                 }) { Text(Strings.t("delete")) }
             },
             dismissButton = { TextButton(onClick = { resetConfirm = false }) { Text(Strings.t("cancel")) } },
+        )
+    }
+}
+
+/** Compact month section header — minimal vertical padding so data starts right below the top bar. */
+@Composable
+private fun AnalysisMonthHeader(text: String) {
+    Row(
+        Modifier.padding(start = 4.dp, top = 0.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(width = 14.dp, height = 3.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text.uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
