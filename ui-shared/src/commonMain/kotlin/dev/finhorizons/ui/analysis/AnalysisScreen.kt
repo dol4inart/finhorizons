@@ -63,6 +63,9 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
 
     Scaffold(
         modifier,
+        // The outer app Scaffold already applies status-bar insets; this inner Scaffold (used only
+        // for the FAB) must not add another one on top of the content.
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0.dp),
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { editor = EntryEditorState(date = vm.today()) },
