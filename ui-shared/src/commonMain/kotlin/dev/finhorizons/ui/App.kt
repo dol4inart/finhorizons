@@ -191,12 +191,7 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.background)
                         .statusBarsPadding()
-                        .padding(
-                            start = 20.dp,
-                            end = 8.dp,
-                            top = if (compact) 2.dp else 16.dp,
-                            bottom = if (compact) 0.dp else 10.dp,
-                        ),
+                        .padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (settingsPage != null) {
@@ -205,8 +200,8 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
                         }
                         Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
                     } else if (compact) {
-                        // Analysis: compact pinned top bar — small title + sandbox chip in one thin line
-                        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                        // Analysis: same header style as other tabs + sandbox chip on the right
+                        Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
                         Spacer(Modifier.weight(1f))
                         AnalysisSandboxHeader(vm, Modifier.padding(end = 4.dp))
                     } else {
