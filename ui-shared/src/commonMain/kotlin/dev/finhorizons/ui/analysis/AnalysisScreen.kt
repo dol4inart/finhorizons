@@ -188,7 +188,7 @@ fun AnalysisSandboxHeader(vm: AppViewModel, modifier: Modifier = Modifier) {
             onClick = { resetConfirm = true },
             enabled = count > 0,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            modifier = Modifier.padding(start = 8.dp),
+            modifier = Modifier.padding(start = 8.dp).height(32.dp),
         ) {
             Text(Strings.t("analysis_reset"), style = MaterialTheme.typography.labelMedium)
         }
