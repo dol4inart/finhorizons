@@ -216,3 +216,25 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** Compact month section header — minimal vertical padding so data starts right below the top bar. */
+@Composable
+private fun AnalysisMonthHeader(text: String) {
+    Row(
+        Modifier.padding(start = 4.dp, top = 0.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(width = 14.dp, height = 3.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text.uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
