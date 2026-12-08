@@ -175,8 +175,9 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
             "about" -> Strings.t("about")
             else -> when (tab) {
                 0 -> Strings.t("flow")
-                1 -> Strings.t("summary")
-                2 -> Strings.t("pillow")
+                1 -> Strings.t("analysis")
+                2 -> Strings.t("summary")
+                3 -> Strings.t("pillow")
                 else -> Strings.t("settings")
             }
         }
@@ -195,8 +196,10 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
                         IconButton(onClick = { settingsPage = null }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Strings.t("back"), tint = MaterialTheme.colorScheme.onBackground)
                         }
+                        Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+                    } else {
+                        Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
                     }
-                    Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
                 }
             },
             bottomBar = {

@@ -1,12 +1,18 @@
 package dev.finhorizons.ui.analysis
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,10 +21,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,13 +35,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.finance.FinanceEngine
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.core.model.EntryView
 import dev.finhorizons.ui.components.FhAlertDialog
 import dev.finhorizons.ui.components.FhCard
-import dev.finhorizons.ui.components.FhSectionHeader
 import dev.finhorizons.ui.flow.EntryEditorDialog
 import dev.finhorizons.ui.flow.EntryEditorState
 import dev.finhorizons.ui.strings.Strings
@@ -58,6 +64,9 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
 
     Scaffold(
         modifier,
+        // The outer app Scaffold already applies status-bar insets; this inner Scaffold (used only
+        // for the FAB) must not add another one on top of the content.
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0.dp),
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { editor = EntryEditorState(date = vm.today()) },
@@ -70,7 +79,7 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = 96.dp),
         ) {
-            item {
+            item(key = "sandbox-plate") {
                 val cs = MaterialTheme.colorScheme
                 FhCard(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -87,8 +96,14 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
-                        OutlinedButton(onClick = { resetConfirm = true }, enabled = sandbox.isNotEmpty()) {
-                            Text(Strings.t("analysis_reset"))
+                        // Opaque tonal button: text never blends with the plate background
+                        FilledTonalButton(
+                            onClick = { resetConfirm = true },
+                            enabled = sandbox.isNotEmpty(),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier.height(32.dp),
+                        ) {
+                            Text(Strings.t("analysis_reset"), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -99,7 +114,7 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                     val baseM = vm.baseMonths.firstOrNull { it.month == monthKey }
                     val delta = if (merged != null && baseM != null) merged.endEffK - baseM.endEffK else 0L
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                        FhSectionHeader(vm.monthLabel(monthKey))
+                        AnalysisMonthHeader(vm.monthLabel(monthKey))
                         if (merged != null) {
                             Text(
                                 "${Strings.t("month_income")}: ${vm.money(merged.incomePlanK)} / ${vm.money(merged.incomeEffK)}" +
@@ -198,6 +213,28 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                 }) { Text(Strings.t("delete")) }
             },
             dismissButton = { TextButton(onClick = { resetConfirm = false }) { Text(Strings.t("cancel")) } },
+        )
+    }
+}
+
+/** Compact month section header — minimal vertical padding so data starts right below the top bar. */
+@Composable
+private fun AnalysisMonthHeader(text: String) {
+    Row(
+        Modifier.padding(start = 4.dp, top = 0.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(width = 14.dp, height = 3.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text.uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
