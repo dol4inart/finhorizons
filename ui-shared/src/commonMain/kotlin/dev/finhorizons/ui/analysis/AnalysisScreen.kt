@@ -51,6 +51,7 @@ import dev.finhorizons.ui.viewmodel.AppViewModel
 fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     var editor by remember { mutableStateOf<EntryEditorState?>(null) }
     var deleteTarget by remember { mutableStateOf<EntryView?>(null) }
+    var resetConfirm by remember { mutableStateOf(false) }
 
     val base = vm.entries.toList()
     val sandbox = vm.sandbox.toList()
@@ -78,6 +79,35 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = 96.dp),
         ) {
+            item(key = "sandbox-plate") {
+                val cs = MaterialTheme.colorScheme
+                FhCard(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = cs.tertiaryContainer,
+                    contentPadding = PaddingValues(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Science, contentDescription = null, tint = cs.onTertiaryContainer)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(Strings.t("analysis_title"), color = cs.onTertiaryContainer, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "${Strings.t("analysis_experiments")}: ${sandbox.size}",
+                                color = cs.onTertiaryContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        // Opaque tonal button: text never blends with the plate background
+                        FilledTonalButton(
+                            onClick = { resetConfirm = true },
+                            enabled = sandbox.isNotEmpty(),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier.height(32.dp),
+                        ) {
+                            Text(Strings.t("analysis_reset"), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
             byMonth.forEach { (monthKey, monthEntries) ->
                 item(key = "m-$monthKey") {
                     val merged = vm.analysisMonths.firstOrNull { it.month == monthKey }
@@ -171,37 +201,6 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(Strings.t("cancel")) } },
         )
     }
-}
-
-/** Compact sandbox banner for the app top bar: experiments count + opaque reset button. */
-@Composable
-fun AnalysisSandboxHeader(vm: AppViewModel, modifier: Modifier = Modifier) {
-    var resetConfirm by remember { mutableStateOf(false) }
-    val cs = MaterialTheme.colorScheme
-    val count = vm.sandbox.size
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            Icons.Default.Science,
-            contentDescription = null,
-            tint = cs.onSurfaceVariant,
-            modifier = Modifier.height(16.dp),
-        )
-        Text(
-            "${Strings.t("analysis_experiments")}: $count",
-            style = MaterialTheme.typography.labelMedium,
-            color = cs.onSurfaceVariant,
-            modifier = Modifier.padding(start = 6.dp),
-        )
-        FilledTonalButton(
-            onClick = { resetConfirm = true },
-            enabled = count > 0,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            modifier = Modifier.padding(start = 8.dp).height(32.dp),
-        ) {
-            Text(Strings.t("analysis_reset"), style = MaterialTheme.typography.labelMedium)
-        }
-    }
-
     if (resetConfirm) {
         FhAlertDialog(
             onDismissRequest = { resetConfirm = false },
@@ -214,28 +213,6 @@ fun AnalysisSandboxHeader(vm: AppViewModel, modifier: Modifier = Modifier) {
                 }) { Text(Strings.t("delete")) }
             },
             dismissButton = { TextButton(onClick = { resetConfirm = false }) { Text(Strings.t("cancel")) } },
-        )
-    }
-}
-
-/** Compact month section header — minimal vertical padding so data starts right below the top bar. */
-@Composable
-private fun AnalysisMonthHeader(text: String) {
-    Row(
-        Modifier.padding(start = 4.dp, top = 0.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .size(width = 14.dp, height = 3.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
