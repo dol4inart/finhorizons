@@ -184,12 +184,18 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
+                val compact = settingsPage == null && tab == 1
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.background)
                         .statusBarsPadding()
-                        .padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 10.dp),
+                        .padding(
+                            start = 20.dp,
+                            end = 8.dp,
+                            top = if (compact) 4.dp else 16.dp,
+                            bottom = if (compact) 2.dp else 10.dp,
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (settingsPage != null) {
