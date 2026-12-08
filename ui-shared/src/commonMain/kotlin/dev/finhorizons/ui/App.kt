@@ -1,6 +1,9 @@
 package dev.finhorizons.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -86,17 +89,38 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
             vm.checkForUpdates(manual = false)
         }
         vm.pendingUpdate?.let { info ->
+            val downloading = vm.updateProgress >= 0
             FhAlertDialog(
-                onDismissRequest = { vm.pendingUpdate = null },
+                onDismissRequest = { if (!downloading) vm.pendingUpdate = null },
                 title = { Text(Strings.t("update_available")) },
-                text = { Text("v${info.version}") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        vm.pendingUpdate = null
-                        platform.installUpdate(info)
-                    }) { Text(Strings.t("update_download")) }
+                text = {
+                    androidx.compose.foundation.layout.Column {
+                        Text("v${info.version}")
+                        if (downloading) {
+                            Spacer(Modifier.height(12.dp))
+                            LinearProgressIndicator(
+                                progress = { vm.updateProgress / 100f },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                Strings.t("update_downloading") + " ${vm.updateProgress}%",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
                 },
-                dismissButton = { TextButton(onClick = { vm.pendingUpdate = null }) { Text(Strings.t("update_later")) } },
+                confirmButton = {
+                    TextButton(
+                        onClick = { vm.startUpdateDownload() },
+                        enabled = !downloading,
+                    ) { Text(Strings.t("update_download")) }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { vm.pendingUpdate = null },
+                        enabled = !downloading,
+                    ) { Text(Strings.t("update_later")) }
+                },
             )
         }
         if (vm.securityPinSet && !vm.unlocked) {

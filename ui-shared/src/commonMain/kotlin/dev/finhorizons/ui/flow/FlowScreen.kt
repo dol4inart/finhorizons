@@ -503,7 +503,7 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FhDateField(dateText, { dateText = it }, Strings.t("date"), Modifier.fillMaxWidth())
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(Strings.t("name")) }, singleLine = true)
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(Strings.t("name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 ExposedDropdownMenuBox(expanded = articleExpanded, onExpandedChange = { articleExpanded = it }) {
                     OutlinedTextField(
                         value = if (useNewArticle) newArticle else (vm.articles.firstOrNull { it.id == selectedArticleId }?.name ?: ""),
@@ -542,9 +542,9 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
                         )
                     }
                 }
-                OutlinedTextField(value = planText, onValueChange = { planText = it }, label = { Text("${Strings.t("plan")}, ₽") }, singleLine = true)
-                OutlinedTextField(value = factText, onValueChange = { factText = it }, label = { Text("${Strings.t("fact")}, ₽ (${Strings.t("fact_zero_note")})") }, singleLine = true)
-                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text(Strings.t("note")) })
+                OutlinedTextField(value = planText, onValueChange = { planText = it }, label = { Text("${Strings.t("plan")}, ₽") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = factText, onValueChange = { factText = it }, label = { Text("${Strings.t("fact")}, ₽ (${Strings.t("fact_zero_note")})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text(Strings.t("note")) }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
@@ -652,6 +652,7 @@ fun FactDialog(vm: AppViewModel, view: EntryView, onDismiss: () -> Unit) {
                 onValueChange = { factText = it },
                 label = { Text("${Strings.t("fact")}, ₽ (${Strings.t("fact_zero_note")})") },
                 singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
             )
         },
         confirmButton = {
@@ -682,7 +683,7 @@ fun WhatIfDialog(vm: AppViewModel, onDismiss: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(Strings.t("what_if_hint"), style = MaterialTheme.typography.bodySmall)
                 FhDateField(dateText, { dateText = it }, Strings.t("date"), Modifier.fillMaxWidth())
-                OutlinedTextField(value = amountText, onValueChange = { amountText = it }, label = { Text("± ₽") }, singleLine = true)
+                OutlinedTextField(value = amountText, onValueChange = { amountText = it }, label = { Text("± ₽") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 TextButton(onClick = {
                     val d = RuFormats.parseDate(dateText) ?: vm.today()
                     val delta = Money.parseRu(amountText) ?: 0L

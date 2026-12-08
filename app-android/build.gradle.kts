@@ -40,8 +40,8 @@ android {
         applicationId = "dev.finhorizons"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 12
-        versionName = "1.1.4"
+        versionCode = 13
+        versionName = "1.1.5"
     }
     val releaseKeystore = providers.environmentVariable("KEYSTORE_FILE").orNull
     if (releaseKeystore != null) {

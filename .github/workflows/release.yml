@@ -35,16 +35,32 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           case "$TAG" in *-beta) echo "beta=true" >> "$GITHUB_OUTPUT";; *) echo "beta=false" >> "$GITHUB_OUTPUT";; esac
 
+      - name: Skip if release already exists
+        id: exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "release $TAG already exists"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.exists.outputs.exists != 'true'
         with:
           ref: ${{ inputs.tag || github.ref }}
 
       - uses: actions/setup-java@v4
+        if: steps.exists.outputs.exists != 'true'
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Install Android SDK
+        if: steps.exists.outputs.exists != 'true'
         run: |
           if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
             echo "sdk.dir=$ANDROID_HOME" > local.properties
@@ -59,9 +75,11 @@ jobs:
           echo "sdk.dir=$RUNNER_TEMP/android-sdk" > local.properties
 
       - name: Decode release keystore
+        if: steps.exists.outputs.exists != 'true'
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > release.keystore
 
       - uses: actions/cache@v4
+        if: steps.exists.outputs.exists != 'true'
         with:
           path: |
             ~/.gradle/caches
@@ -70,10 +88,12 @@ jobs:
           restore-keys: ${{ runner.os }}-gradle-
 
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.exists.outputs.exists != 'true'
         with:
           gradle-version: 8.14
 
       - name: Build APK
+        if: steps.exists.outputs.exists != 'true'
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -85,6 +105,7 @@ jobs:
           env -u ANDROID_HOME -u ANDROID_SDK_ROOT gradle "$TASK" --stacktrace
 
       - name: Extract changelog notes
+        if: steps.exists.outputs.exists != 'true'
         run: |
           TAG="${{ steps.tag.outputs.tag }}"
           awk -v tag="## ${TAG#v}" '
@@ -95,6 +116,7 @@ jobs:
           [ -s release-notes.md ] || echo "Release ${TAG}" > release-notes.md
 
       - name: Create GitHub Release
+        if: steps.exists.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}

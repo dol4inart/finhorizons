@@ -109,6 +109,6 @@ actual class PlatformActions(
 
     actual suspend fun fetchLatestUpdate(): UpdateInfo? = null
 
-    actual fun installUpdate(info: UpdateInfo) {}
+    actual fun installUpdate(info: UpdateInfo, onProgress: (Int) -> Unit, onError: (String) -> Unit) {}
 
 }

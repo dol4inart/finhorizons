@@ -22,7 +22,7 @@ expect class PlatformActions {
     fun writeArchiveFiles(xlsxBytes: ByteArray): Boolean
     fun setStatusBarIconsDark(dark: Boolean)
     suspend fun fetchLatestUpdate(): UpdateInfo?
-    fun installUpdate(info: UpdateInfo)
+    fun installUpdate(info: UpdateInfo, onProgress: (Int) -> Unit, onError: (String) -> Unit)
 }
 
 data class UpdateInfo(val version: String, val apkUrl: String)

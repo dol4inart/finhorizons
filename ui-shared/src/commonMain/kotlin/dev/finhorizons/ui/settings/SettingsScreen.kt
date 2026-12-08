@@ -120,13 +120,6 @@ fun SettingsScreen(
                 )
                 FhDivider()
                 FhSettingsRow(
-                    headline = Strings.t("import_master"),
-                    icon = Icons.Default.TableView,
-                    onClick = { onNavigate("import_master") },
-                    trailing = { FhChevron() },
-                )
-                FhDivider()
-                FhSettingsRow(
                     headline = Strings.t("import_db"),
                     icon = Icons.Default.FileDownload,
                     onClick = {
@@ -177,9 +170,9 @@ private fun StartDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         title = { Text(Strings.t("start")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(balance, { balance = it }, label = { Text("${Strings.t("start_balance")}, ₽") }, singleLine = true)
+                OutlinedTextField(balance, { balance = it }, label = { Text("${Strings.t("start_balance")}, ₽") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 FhDateField(date, { date = it }, Strings.t("start_date"), Modifier.fillMaxWidth())
-                OutlinedTextField(note, { note = it }, label = { Text(Strings.t("start_note")) })
+                OutlinedTextField(note, { note = it }, label = { Text(Strings.t("start_note")) }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {

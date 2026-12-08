@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.finance.RuFormats
 import dev.finhorizons.ui.components.FhCard
 import dev.finhorizons.ui.components.FhDateField
-import dev.finhorizons.ui.settings.ImportMasterScreen
+import dev.finhorizons.ui.settings.UniversalImportScreen
 import dev.finhorizons.ui.strings.Strings
 import dev.finhorizons.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.Dispatchers
@@ -116,7 +116,7 @@ fun OnboardingScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                 3 -> {
                     Text(Strings.t("onboarding_import_xlsx"), style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.height(8.dp))
-                    ImportMasterScreen(vm, snackbar, scope, Modifier.fillMaxWidth())
+                    UniversalImportScreen(vm, snackbar, scope, Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         TextButton(onClick = { page = 1 }) { Text(Strings.t("back")) }
                         FilledTonalButton(onClick = { vm.completeOnboarding() }) { Text(Strings.t("onboarding_done")) }
@@ -125,9 +125,28 @@ fun OnboardingScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                 4 -> {
                     Text(Strings.t("onboarding_setup_new"), style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.height(12.dp))
-                    val defaultEnd = vm.today().plus(6, DateTimeUnit.MONTH)
+                    val today = vm.today()
+                    val defaultEnd = today.plus(6, DateTimeUnit.MONTH)
+                    var startDateText by remember { mutableStateOf(RuFormats.formatDate(today)) }
+                    var balanceText by remember { mutableStateOf("") }
                     var horizonText by remember { mutableStateOf(RuFormats.formatDate(defaultEnd)) }
                     var seed by remember { mutableStateOf(true) }
+                    FhDateField(
+                        startDateText,
+                        { startDateText = it },
+                        Strings.t("onboarding_start_date"),
+                        Modifier.fillMaxWidth(),
+                        supportingText = { Text(Strings.t("onboarding_start_date_hint")) },
+                    )
+                    OutlinedTextField(
+                        balanceText,
+                        { balanceText = it },
+                        label = { Text(Strings.t("onboarding_start_balance")) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        supportingText = { Text(Strings.t("onboarding_start_balance_hint")) },
+                    )
+                    Spacer(Modifier.height(8.dp))
                     FhDateField(
                         horizonText,
                         { horizonText = it },
@@ -145,8 +164,11 @@ fun OnboardingScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                     Button(
                         onClick = {
                             val date = RuFormats.parseDate(horizonText) ?: defaultEnd
+                            val startDate = RuFormats.parseDate(startDateText) ?: today
+                            val balance = dev.finhorizons.core.model.Money.parseRu(balanceText) ?: 0L
                             if (seed) vm.seedBasicArticles()
                             vm.setHorizonEnd(date)
+                            vm.saveSettings(vm.settings.copy(periodStart = startDate, startBalanceK = balance))
                             vm.completeOnboarding()
                         },
                         modifier = Modifier.fillMaxWidth(),
