@@ -42,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.finhorizons.core.repo.CoreRepository
 import dev.finhorizons.ui.analysis.AnalysisScreen
-import dev.finhorizons.ui.analysis.AnalysisSandboxHeader
 import dev.finhorizons.ui.flow.FlowScreen
 import dev.finhorizons.ui.onboarding.OnboardingScreen
 import dev.finhorizons.ui.pillow.PillowScreen
@@ -185,6 +184,9 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 val compact = settingsPage == null && tab == 1
+                if (compact) {
+                    // Analysis tab: no pinned top bar — the header is the first (scrollable) list item
+                } else {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -203,14 +205,10 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Strings.t("back"), tint = MaterialTheme.colorScheme.onBackground)
                         }
                         Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
-                    } else if (tab == 1) {
-                        // Analysis: single thin header line — sandbox info only, no large title
-                        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                        Spacer(Modifier.weight(1f))
-                        AnalysisSandboxHeader(vm, Modifier.padding(end = 4.dp))
                     } else {
                         Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
                     }
+                }
                 }
             },
             bottomBar = {

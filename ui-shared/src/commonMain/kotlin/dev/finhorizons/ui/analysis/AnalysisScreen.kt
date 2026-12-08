@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -73,8 +74,22 @@ fun AnalysisScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(top = 2.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(bottom = 96.dp),
         ) {
+            item(key = "analysis-header") {
+                // Thin inline header (Cushion-style): scrolls away with the list, no pinned space
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(Strings.t("analysis"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                    Spacer(Modifier.weight(1f))
+                    AnalysisSandboxHeader(vm)
+                }
+            }
             byMonth.forEach { (monthKey, monthEntries) ->
                 item(key = "m-$monthKey") {
                     val merged = vm.analysisMonths.firstOrNull { it.month == monthKey }
