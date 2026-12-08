@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -102,7 +101,6 @@ fun FlowScreen(
     }
     var editor by remember { mutableStateOf<EntryEditorState?>(null) }
     var factFor by remember { mutableStateOf<EntryView?>(null) }
-    var whatIfOpen by remember { mutableStateOf(false) }
     var proposalsVisible by remember(vm.settings.horizonEnd) { mutableStateOf(true) }
 
     val today = vm.today()
@@ -146,9 +144,6 @@ fun FlowScreen(
             }
             TextButton(onClick = { setViewMode(if (viewMode == ViewMode.DAYS) ViewMode.ARTICLES else ViewMode.DAYS) }) {
                 Text(if (viewMode == ViewMode.DAYS) Strings.t("by_days") else Strings.t("by_articles"))
-            }
-            IconButton(onClick = { whatIfOpen = true }) {
-                Icon(Icons.Default.PlaylistAddCheck, contentDescription = Strings.t("what_if"))
             }
         }
         Box(Modifier.weight(1f)) {
@@ -196,7 +191,6 @@ fun FlowScreen(
         EntryEditorDialog(vm = vm, state = st, onDismiss = { editor = null }, onSave = { editor = null })
     }
     factFor?.let { view -> FactDialog(vm = vm, view = view, onDismiss = { factFor = null }) }
-    if (whatIfOpen) WhatIfDialog(vm = vm, onDismiss = { whatIfOpen = false })
 }
 
 @Composable
@@ -335,7 +329,10 @@ private fun DaysView(
                     }
                 }
             }
-            dayMap.forEach { (date, dayEntries) ->
+            // Checkpoints may fall on days without any operations — include those days too
+            val checkDates = vm.checks.map { it.date }.filter { RuFormats.monthKey(it) == monthKey }.toSet()
+            (dayMap.keys + checkDates).toSortedSet().forEach { date ->
+                val dayEntries = dayMap[date] ?: emptyList()
                 val dayChecks = vm.checks.filter { it.date == date }
                 item(key = "d-$date") {
                     Row(
@@ -671,38 +668,3 @@ fun FactDialog(vm: AppViewModel, view: EntryView, onDismiss: () -> Unit) {
     )
 }
 
-@Composable
-fun WhatIfDialog(vm: AppViewModel, onDismiss: () -> Unit) {
-    var dateText by remember { mutableStateOf(RuFormats.formatDate(vm.today())) }
-    var amountText by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf<dev.finhorizons.core.finance.WhatIfResult?>(null) }
-    FhAlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(Strings.t("what_if")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(Strings.t("what_if_hint"), style = MaterialTheme.typography.bodySmall)
-                FhDateField(dateText, { dateText = it }, Strings.t("date"), Modifier.fillMaxWidth())
-                OutlinedTextField(value = amountText, onValueChange = { amountText = it }, label = { Text("± ₽") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                TextButton(onClick = {
-                    val d = RuFormats.parseDate(dateText) ?: vm.today()
-                    val delta = Money.parseRu(amountText) ?: 0L
-                    result = vm.whatIf(d, delta)
-                }) { Text(Strings.t("apply")) }
-                result?.let { r ->
-                    Column {
-                        val bp = r.bottomPlan
-                        val be = r.bottomEff
-                        val neg = Color(0xFFB00020)
-                        if (bp != null) Text("${Strings.t("bottom")} ${Strings.t("plan")}: ${vm.money(bp.valueK)} (${RuFormats.formatDate(bp.date)})", color = if (bp.valueK < 0) neg else LocalContentColor.current)
-                        if (be != null) Text("${Strings.t("bottom")} ${Strings.t("fact")}: ${vm.money(be.valueK)} (${RuFormats.formatDate(be.date)})", color = if (be.valueK < 0) neg else LocalContentColor.current)
-                        r.months.forEach { m ->
-                            Text("${vm.monthLabel(m.month)}: ${Strings.t("month_end")} ${vm.money(m.endPlanK)} / ${vm.money(m.endEffK)}", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(Strings.t("close")) } },
-    )
-}

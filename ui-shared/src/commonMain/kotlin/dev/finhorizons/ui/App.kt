@@ -96,6 +96,14 @@ fun FinHorizonsApp(repoFactory: suspend () -> CoreRepository, platform: Platform
                 text = {
                     androidx.compose.foundation.layout.Column {
                         Text("v${info.version}")
+                        if (info.notes.isNotBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                info.notes.lineSequence().take(6).joinToString("\n"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         if (downloading) {
                             Spacer(Modifier.height(12.dp))
                             LinearProgressIndicator(

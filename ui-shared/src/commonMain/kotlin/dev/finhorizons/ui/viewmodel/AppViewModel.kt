@@ -269,12 +269,12 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     }
 
     fun updateSandboxEntry(entry: Entry, name: String, articleId: Long, amountK: Long, factK: Long?, note: String, group: String, date: kotlinx.datetime.LocalDate) {
-        repo.updateSandboxEntry(entry.id, date, name, articleId, amountK, factK, note, group, entry.sortOrder)
+        repo.updateSandboxEntry(kotlin.math.abs(entry.id), date, name, articleId, amountK, factK, note, group, entry.sortOrder)
         reload()
     }
 
     fun deleteSandboxEntry(id: Long) {
-        repo.deleteSandboxEntry(id)
+        repo.deleteSandboxEntry(kotlin.math.abs(id))
         reload()
     }
 
@@ -412,7 +412,9 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         months = FinanceEngine.monthSummaries(startK, entryList)
         months = extendMonths(months)
         baseMonths = months
-        sandbox = repo.sandboxEntries()
+        // Sandbox ids are mirrored as negatives so they can never collide with real entry ids
+        // (sandbox_entries and entries have independent autoincrement starting from 1).
+        sandbox = repo.sandboxEntries().map { it.copy(entry = it.entry.copy(id = -it.entry.id)) }
         analysisMonths = extendMonths(FinanceEngine.monthSummaries(startK, entryList + sandbox.map { it.entry }))
         monthFactSums = entries.groupBy { RuFormats.monthKey(it.entry.date) }.mapValues { (_, list) ->
             val inc = list.sumOf { it.entry.factK?.takeIf { f -> f > 0 } ?: 0L }
