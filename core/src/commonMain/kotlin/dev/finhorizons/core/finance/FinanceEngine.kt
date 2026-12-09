@@ -37,7 +37,9 @@ data class WhatIfResult(
 
 object FinanceEngine {
     val entryComparator: Comparator<Entry> =
-        compareBy({ it.date }, { it.sortOrder }, { it.id })
+        // Within a day, real entries (positive id) sort before sandbox ones (negative id)
+        // when sortOrder ties, so experiment balances never skip same-day operations.
+        compareBy({ it.date }, { it.sortOrder }, { it.id < 0 }, { it.id })
 
     fun effectiveK(entry: Entry): Long = entry.factK ?: entry.amountK
 

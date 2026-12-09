@@ -220,4 +220,8 @@ clearSandbox:
 DELETE FROM sandbox_entries;
 
 sandboxNextSort:
-SELECT COALESCE(MAX(sort_order), 0) + 1 FROM sandbox_entries WHERE date = :date;
+SELECT COALESCE(MAX(m) + 1, 1.0) FROM (
+  SELECT sort_order AS m FROM entries WHERE date = :date
+  UNION ALL
+  SELECT sort_order FROM sandbox_entries WHERE date = :date
+);
