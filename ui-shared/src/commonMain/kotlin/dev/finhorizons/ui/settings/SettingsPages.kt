@@ -429,7 +429,7 @@ fun SettingsSubPage(
                             FhDivider()
                             FhSettingsRow(
                                 headline = r.name,
-                                supporting = "${vm.money(r.amountK)}, ${r.period.raw} ×${r.everyN}, с ${RuFormats.formatDate(r.startDate)}",
+                                supporting = "${r.articleName} (${if (r.articleKind == ArticleKind.EXPENSE) Strings.t("expense") else Strings.t("income")}), ${vm.money(r.amountK)}, ${r.period.raw} ×${r.everyN}, с ${RuFormats.formatDate(r.startDate)}",
                                 trailing = {
                                     Row {
                                         IconButton(onClick = { editRule = r }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }
@@ -657,7 +657,7 @@ private fun CheckDialog(vm: AppViewModel, check: CheckPoint?, onDismiss: () -> U
 @Composable
 private fun RuleDialog(vm: AppViewModel, rule: RecurringRule?, onDismiss: () -> Unit) {
     var articleExpanded by remember { mutableStateOf(false) }
-    var article by remember { mutableStateOf(rule?.let { r -> vm.articles.firstOrNull { it.id == r.articleId }?.name } ?: vm.articles.firstOrNull()?.name ?: "") }
+    var selectedArticleId by remember { mutableStateOf(rule?.articleId ?: vm.articles.firstOrNull()?.id) }
     var name by remember { mutableStateOf(rule?.name ?: "") }
     var amount by remember { mutableStateOf(rule?.let { Money.formatRu(it.amountK) } ?: "") }
     var periodExpanded by remember { mutableStateOf(false) }
@@ -671,9 +671,38 @@ private fun RuleDialog(vm: AppViewModel, rule: RecurringRule?, onDismiss: () -> 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ExposedDropdownMenuBox(expanded = articleExpanded, onExpandedChange = { articleExpanded = it }) {
-                    OutlinedTextField(article, {}, label = { Text(Strings.t("article")) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(articleExpanded) }, modifier = Modifier.fillMaxWidth().menuAnchor(), readOnly = true)
+                    OutlinedTextField(
+                        vm.articles.firstOrNull { it.id == selectedArticleId }?.name ?: "",
+                        {},
+                        label = { Text(Strings.t("article")) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(articleExpanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(),
+                        readOnly = true,
+                    )
                     androidx.compose.material3.DropdownMenu(expanded = articleExpanded, onDismissRequest = { articleExpanded = false }) {
-                        vm.articles.forEach { a -> DropdownMenuItem(text = { Text(a.name) }, onClick = { article = a.name; articleExpanded = false }) }
+                        // Grouped exactly like the entry editor: Расходы / Доходы headers
+                        val expenses = vm.articles.filter { it.kind == ArticleKind.EXPENSE }
+                        val incomes = vm.articles.filter { it.kind == ArticleKind.INCOME }
+                        if (expenses.isNotEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text(Strings.t("articles_expenses"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                onClick = {},
+                                enabled = false,
+                            )
+                            expenses.forEach { a ->
+                                DropdownMenuItem(text = { Text(a.name) }, onClick = { selectedArticleId = a.id; articleExpanded = false })
+                            }
+                        }
+                        if (incomes.isNotEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text(Strings.t("articles_income"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                onClick = {},
+                                enabled = false,
+                            )
+                            incomes.forEach { a ->
+                                DropdownMenuItem(text = { Text(a.name) }, onClick = { selectedArticleId = a.id; articleExpanded = false })
+                            }
+                        }
                     }
                 }
                 OutlinedTextField(name, { name = it }, label = { Text(Strings.t("name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -691,7 +720,7 @@ private fun RuleDialog(vm: AppViewModel, rule: RecurringRule?, onDismiss: () -> 
         },
         confirmButton = {
             TextButton(onClick = {
-                val a = vm.articles.firstOrNull { it.name == article } ?: return@TextButton
+                val a = vm.articles.firstOrNull { it.id == selectedArticleId } ?: return@TextButton
                 val d = RuFormats.parseDate(start) ?: (rule?.startDate ?: vm.today())
                 val parsedAmount = Money.parseRu(amount) ?: 0L
                 val parsedN = everyN.toLongOrNull() ?: 1L

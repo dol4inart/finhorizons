@@ -591,7 +591,13 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
     }
 
     fun confirmProposal(rule: RecurringRule, date: LocalDate) {
-        addEntry(date, rule.name, rule.articleId, rule.amountK, null, rule.note, "")
+        // Apply the article kind sign so expense rules create negative entries
+        val signed = if (rule.articleKind == dev.finhorizons.core.model.ArticleKind.EXPENSE) {
+            -kotlin.math.abs(rule.amountK)
+        } else {
+            kotlin.math.abs(rule.amountK)
+        }
+        addEntry(date, rule.name, rule.articleId, signed, null, rule.note, "")
     }
 
     fun whatIf(date: LocalDate, deltaK: Long) = FinanceEngine.whatIf(startK, entryList, date, deltaK)
