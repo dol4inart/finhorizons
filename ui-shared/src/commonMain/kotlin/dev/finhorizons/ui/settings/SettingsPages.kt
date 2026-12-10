@@ -429,7 +429,7 @@ fun SettingsSubPage(
                             FhDivider()
                             FhSettingsRow(
                                 headline = r.name,
-                                supporting = "${vm.money(r.amountK)}, ${r.period.raw} ×${r.everyN}, с ${RuFormats.formatDate(r.startDate)}",
+                                supporting = "${r.articleName} (${if (r.articleKind == ArticleKind.EXPENSE) Strings.t("expense") else Strings.t("income")}), ${vm.money(r.amountK)}, ${r.period.raw} ×${r.everyN}, с ${RuFormats.formatDate(r.startDate)}",
                                 trailing = {
                                     Row {
                                         IconButton(onClick = { editRule = r }) { Icon(Icons.Default.Edit, contentDescription = Strings.t("edit_entry")) }
@@ -673,7 +673,10 @@ private fun RuleDialog(vm: AppViewModel, rule: RecurringRule?, onDismiss: () -> 
                 ExposedDropdownMenuBox(expanded = articleExpanded, onExpandedChange = { articleExpanded = it }) {
                     OutlinedTextField(article, {}, label = { Text(Strings.t("article")) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(articleExpanded) }, modifier = Modifier.fillMaxWidth().menuAnchor(), readOnly = true)
                     androidx.compose.material3.DropdownMenu(expanded = articleExpanded, onDismissRequest = { articleExpanded = false }) {
-                        vm.articles.forEach { a -> DropdownMenuItem(text = { Text(a.name) }, onClick = { article = a.name; articleExpanded = false }) }
+                        vm.articles.forEach { a ->
+                            val kindLabel = if (a.kind == ArticleKind.EXPENSE) Strings.t("expense") else Strings.t("income")
+                            DropdownMenuItem(text = { Text("${a.name} ($kindLabel)") }, onClick = { article = a.name; articleExpanded = false })
+                        }
                     }
                 }
                 OutlinedTextField(name, { name = it }, label = { Text(Strings.t("name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
