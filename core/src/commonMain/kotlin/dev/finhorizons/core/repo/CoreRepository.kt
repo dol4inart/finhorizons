@@ -137,7 +137,14 @@ class CoreRepository(private val db: AppDatabase) {
         queries.setFact(fact = factK?.let { Money.toRoubles(it) }, id = id)
     }
 
-    fun deleteEntry(id: Long) {
+    fun restoreEntry(uuid: String) = transaction {
+        queries.restoreEntry(uuid)
+        queries.restorePillow(uuid)
+        queries.forgetRestored(uuid)
+    }
+
+    fun deleteEntry(id: Long) = transaction {
+        queries.rememberDeletion(id)
         queries.deleteEntry(id)
     }
 
@@ -256,7 +263,10 @@ class CoreRepository(private val db: AppDatabase) {
         )
     }
 
-    fun deletePillowOp(id: Long) = queries.deletePillowOp(id)
+    fun deletePillowOp(id: Long) = transaction {
+        queries.pillowEntryId(id).executeAsOneOrNull()?.let { queries.rememberDeletion(it) }
+        queries.deletePillowOp(id)
+    }
 
     fun recurringRules(): List<RecurringRule> = queries.selectRecurringRules().executeAsList().map {
         RecurringRule(
@@ -300,6 +310,7 @@ class CoreRepository(private val db: AppDatabase) {
         critical = critical != 0L,
         sortOrder = sort_order,
         hidden = hidden != 0L,
+        uuid = uuid,
     )
 
     private fun dev.finhorizons.core.db.SelectEntriesBetween.toEntryView() = toEntryViewShared()
@@ -309,8 +320,8 @@ class CoreRepository(private val db: AppDatabase) {
     private fun dev.finhorizons.core.db.SelectAllSandbox.toEntryView() = toEntryViewShared()
 
     private fun Any.toEntryViewShared(): EntryView = when (this) {
-        is dev.finhorizons.core.db.SelectAllEntries -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind, article_temporal != 0L, article_critical != 0L)
-        is dev.finhorizons.core.db.SelectEntriesBetween -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind, article_temporal != 0L, article_critical != 0L)
+        is dev.finhorizons.core.db.SelectAllEntries -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind, article_temporal != 0L, article_critical != 0L, uuid, article_uuid)
+        is dev.finhorizons.core.db.SelectEntriesBetween -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind, article_temporal != 0L, article_critical != 0L, uuid, article_uuid)
         is dev.finhorizons.core.db.SelectAllSandbox -> entryView(id, date, name, article_id, amount, note, grp, sort_order, fact, article_name, article_kind, article_temporal != 0L, article_critical != 0L)
         else -> throw IllegalStateException()
     }
@@ -329,6 +340,8 @@ class CoreRepository(private val db: AppDatabase) {
         articleKind: String,
         articleTemporal: Boolean,
         articleCritical: Boolean,
+        uuid: String = "",
+        articleUuid: String = "",
     ) = EntryView(
         entry = Entry(
             id = id,
@@ -340,7 +353,9 @@ class CoreRepository(private val db: AppDatabase) {
             note = note,
             group = grp,
             sortOrder = sortOrder,
+            uuid = uuid,
         ),
+        articleUuid = articleUuid,
         articleName = articleName,
         articleKind = ArticleKind.fromRaw(articleKind),
         articleTemporal = articleTemporal,

@@ -12,8 +12,18 @@ object ExportService {
     const val SHEET_CALENDAR = "Календарь платежей"
     const val SHEET_SUMMARY = "Сводка"
 
-    fun buildCsv(startK: Long, entries: List<EntryView>): String =
-        CsvIO.export(CsvIO.buildRows(startK, entries))
+    fun buildCsv(startK: Long, entries: List<EntryView>, repo: CoreRepository? = null): String {
+        val removed = repo?.queries?.selectDeletedEntries()?.executeAsList().orEmpty().map { row ->
+            val date = requireNotNull(RuFormats.parseDate(row.date))
+            CsvRow(
+                date, RuFormats.dayName(date), row.name, row.article_name,
+                Money.fromRoubles(row.amount), row.fact?.let { Money.fromRoubles(it) },
+                balancePlanK = 0L, balanceEffK = 0L, group = row.grp, note = row.note,
+                articleUuid = row.article_uuid, deleted = true, uuid = row.uuid,
+            )
+        }
+        return CsvIO.export(CsvIO.buildRows(startK, entries) + removed)
+    }
 
     fun buildXlsx(settings: Settings, entries: List<EntryView>): ByteArray {
         val startK = settings.startBalanceK
@@ -179,7 +189,7 @@ object ImportPlanner {
 
 object ImportService {
     fun parseCsv(text: String): List<IncomingEntry> =
-        CsvIO.parse(text).map {
+        CsvIO.parse(text).filterNot { it.deleted }.map {
             IncomingEntry(it.date, it.name, it.article, it.planK, it.factK, it.note, it.group)
         }
 

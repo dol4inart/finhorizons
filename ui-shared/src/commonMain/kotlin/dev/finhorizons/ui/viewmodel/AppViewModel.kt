@@ -463,6 +463,12 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         reload()
     }
 
+    fun restoreEntry(uuid: String) {
+        repo.restoreEntry(uuid)
+        noteEdited()
+        reload()
+    }
+
     fun deleteEntry(id: Long) {
         dev.finhorizons.ui.AppLog.add("entry deleted: id=$id")
         repo.deleteEntry(id)
@@ -602,11 +608,11 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
 
     fun whatIf(date: LocalDate, deltaK: Long) = FinanceEngine.whatIf(startK, entryList, date, deltaK)
 
-    fun exportCsvBytes(): ByteArray = ExportService.buildCsv(startK, entries).toByteArray(Charsets.UTF_8)
+    fun exportCsvBytes(): ByteArray = exportCsvText().toByteArray(Charsets.UTF_8)
 
     fun exportXlsxBytes(): ByteArray = ExportService.buildXlsx(settings, entries)
 
-    fun exportCsvText(): String = ExportService.buildCsv(startK, entries)
+    fun exportCsvText(): String = ExportService.buildCsv(startK, entries, repo)
 
     fun shareDb() {
         val path = platform.currentDbPath()

@@ -1,0 +1,25 @@
+ALTER TABLE articles ADD COLUMN uuid TEXT NOT NULL DEFAULT '';
+UPDATE articles SET uuid = lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' ||
+    substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (random() & 3), 1) ||
+    substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)));
+CREATE UNIQUE INDEX idx_articles_uuid ON articles(uuid);
+
+ALTER TABLE entries ADD COLUMN uuid TEXT NOT NULL DEFAULT '';
+UPDATE entries SET uuid = lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' ||
+    substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (random() & 3), 1) ||
+    substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)));
+CREATE UNIQUE INDEX idx_entries_uuid ON entries(uuid);
+
+CREATE TABLE deleted_entries(
+    uuid TEXT NOT NULL PRIMARY KEY,
+    date TEXT NOT NULL,
+    name TEXT NOT NULL,
+    article_uuid TEXT NOT NULL,
+    article_name TEXT NOT NULL,
+    amount REAL NOT NULL,
+    fact REAL,
+    grp TEXT NOT NULL,
+    note TEXT NOT NULL,
+    sort_order REAL NOT NULL,
+    pillow_amount REAL
+);
