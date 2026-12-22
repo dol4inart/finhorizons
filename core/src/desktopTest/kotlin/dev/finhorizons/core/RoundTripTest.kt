@@ -42,9 +42,15 @@ class RoundTripTest {
         assertTrue(csv.startsWith("\uFEFFДата;День;"))
         val parsed = CsvIO.parse(csv)
         assertEquals(entries.size, parsed.size)
+        val uuid = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+        assertTrue(parsed.all { uuid.matches(it.uuid) && uuid.matches(it.articleUuid) && !it.deleted })
+        assertEquals(entries.size, parsed.distinctBy { it.uuid }.size)
+        assertTrue(csv.lineSequence().first().endsWith(";УИДстатьи;Удален;УИДоперации"))
         val expected = entries.sortedWith(compareBy({ it.entry.date }, { it.entry.sortOrder }, { it.entry.id }))
         parsed.forEachIndexed { i, row ->
             val e = expected[i]
+            assertEquals(e.entry.uuid, row.uuid)
+            assertEquals(e.articleUuid, row.articleUuid)
             assertEquals(e.entry.date, row.date)
             assertEquals(e.entry.name, row.name)
             assertEquals(e.articleName, row.article)
@@ -54,6 +60,48 @@ class RoundTripTest {
             assertEquals(e.entry.note, row.note)
         }
         f.close()
+    }
+
+    @Test
+    fun deletionAndUndoPreserveIdentityAndBalances() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        try {
+            val repo = CoreRepository(DatabaseOpener.open(driver))
+            val date = kotlinx.datetime.LocalDate(2026, 12, 1)
+            val aid = repo.ensureArticle("Обед", -100L)
+            fun insert() = repo.insertEntry(date, "Обед", aid, -100L, null, "", "", 1.0)
+            val id = insert()
+            val original = repo.entries().single()
+            val article = repo.articles().single { it.id == aid }
+            repo.updateArticle(article.copy(name = "Обеды"))
+            assertEquals(article.uuid, repo.entries().single().articleUuid)
+            repo.setFact(id, -90L)
+            repo.updateEntry(repo.entries().single().entry.copy(name = "Кафе"))
+            assertEquals(original.entry.uuid, repo.entriesBetween(date, date).single().entry.uuid)
+            repo.deleteEntry(id)
+            insert()
+            val csv = ExportService.buildCsv(500L, repo.entries(), repo)
+            val rows = CsvIO.parse(csv)
+            assertEquals(2, rows.size)
+            assertEquals(400L, rows.first().balancePlanK)
+            assertTrue(rows.first().uuid != original.entry.uuid)
+            assertTrue(rows.last().deleted)
+            assertEquals(original.entry.uuid, rows.last().uuid)
+            assertEquals(original.articleUuid, rows.last().articleUuid)
+            assertEquals(1, ImportService.parseCsv(csv).size)
+            repo.restoreEntry(original.entry.uuid)
+            assertEquals(2, repo.entries().size)
+            assertTrue(repo.queries.selectDeletedEntries().executeAsList().isEmpty())
+            val pillow = repo.insertPillowOp(date, 100L, "Подушка")
+            val uid = repo.entries().single { it.entry.note == "Подушка" }.entry.uuid
+            assertEquals(36, uid.length)
+            repo.deletePillowOp(pillow)
+            assertEquals(uid, repo.queries.selectDeletedEntries().executeAsOne().uuid)
+            repo.restoreEntry(uid)
+            assertEquals(repo.pillowOps().single().entryId, repo.entries().single { it.entry.uuid == uid }.entry.id)
+        } finally {
+            driver.close()
+        }
     }
 
     @Test

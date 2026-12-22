@@ -33,7 +33,7 @@ object AndroidDatabaseFactory {
             }
             else -> AndroidSqliteDriver(AppDatabase.Schema, context, name)
         }
-        if (driver !is ReadOnlyDriver) DatabaseOpener.ensurePillowSeed(driver)
+        if (driver !is ReadOnlyDriver) DatabaseOpener.ensureTriggersAndPillowSeed(driver)
         return AppDatabase(driver) to driver
     }
 

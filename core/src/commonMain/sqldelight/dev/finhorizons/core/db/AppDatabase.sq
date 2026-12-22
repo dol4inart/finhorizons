@@ -5,8 +5,10 @@ CREATE TABLE articles(
     temporal   INTEGER NOT NULL DEFAULT 0,
     critical   INTEGER NOT NULL DEFAULT 0,
     sort_order INTEGER NOT NULL DEFAULT 0,
-    hidden     INTEGER NOT NULL DEFAULT 0
+    hidden     INTEGER NOT NULL DEFAULT 0,
+    uuid TEXT NOT NULL DEFAULT ''
 );
+CREATE UNIQUE INDEX idx_articles_uuid ON articles(uuid);
 
 CREATE TABLE checks(
     id    INTEGER PRIMARY KEY,
@@ -24,8 +26,10 @@ CREATE TABLE entries(
     note       TEXT NOT NULL DEFAULT '',
     grp        TEXT NOT NULL DEFAULT '',
     sort_order REAL NOT NULL,
-    fact       REAL
+    fact       REAL,
+    uuid TEXT NOT NULL DEFAULT ''
 );
+CREATE UNIQUE INDEX idx_entries_uuid ON entries(uuid);
 
 CREATE INDEX idx_entries_date ON entries(date);
 
@@ -81,13 +85,13 @@ deleteArticle:
 DELETE FROM articles WHERE id = :id;
 
 selectAllEntries:
-SELECT e.id, e.date, e.name, e.article_id, e.amount, e.note, e.grp, e.sort_order, e.fact,
+SELECT e.id, e.date, e.name, e.article_id, e.amount, e.note, e.grp, e.sort_order, e.fact, e.uuid, a.uuid AS article_uuid,
        a.name AS article_name, a.kind AS article_kind, a.temporal AS article_temporal, a.critical AS article_critical
 FROM entries e JOIN articles a ON a.id = e.article_id
 ORDER BY e.date, e.sort_order, e.id;
 
 selectEntriesBetween:
-SELECT e.id, e.date, e.name, e.article_id, e.amount, e.note, e.grp, e.sort_order, e.fact,
+SELECT e.id, e.date, e.name, e.article_id, e.amount, e.note, e.grp, e.sort_order, e.fact, e.uuid, a.uuid AS article_uuid,
        a.name AS article_name, a.kind AS article_kind, a.temporal AS article_temporal, a.critical AS article_critical
 FROM entries e JOIN articles a ON a.id = e.article_id
 WHERE e.date >= :from AND e.date <= :to
@@ -107,6 +111,45 @@ WHERE id = :id;
 
 setFact:
 UPDATE entries SET fact = :fact WHERE id = :id;
+
+CREATE TABLE deleted_entries(
+    uuid TEXT NOT NULL PRIMARY KEY,
+    date TEXT NOT NULL,
+    name TEXT NOT NULL,
+    article_uuid TEXT NOT NULL,
+    article_name TEXT NOT NULL,
+    amount REAL NOT NULL,
+    fact REAL,
+    grp TEXT NOT NULL,
+    note TEXT NOT NULL,
+    sort_order REAL NOT NULL,
+    pillow_amount REAL
+);
+
+selectDeletedEntries:
+SELECT * FROM deleted_entries ORDER BY rowid;
+
+rememberDeletion:
+INSERT INTO deleted_entries(uuid, date, name, article_uuid, article_name, amount, fact, grp, note, sort_order, pillow_amount)
+SELECT e.uuid, e.date, e.name, a.uuid, a.name, e.amount, e.fact, e.grp, e.note, e.sort_order, p.amount
+FROM entries e JOIN articles a ON a.id = e.article_id LEFT JOIN pillow_ops p ON p.entry_id = e.id
+WHERE e.id = :id;
+
+restoreEntry:
+INSERT INTO entries(uuid, date, name, article_id, amount, fact, grp, note, sort_order)
+SELECT d.uuid, d.date, d.name, a.id, d.amount, d.fact, d.grp, d.note, d.sort_order
+FROM deleted_entries d JOIN articles a ON a.uuid = d.article_uuid WHERE d.uuid = :uuid;
+
+restorePillow:
+INSERT INTO pillow_ops(date, amount, note, entry_id)
+SELECT d.date, d.pillow_amount, d.note, e.id FROM deleted_entries d JOIN entries e ON e.uuid = d.uuid
+WHERE d.uuid = :uuid AND d.pillow_amount IS NOT NULL;
+
+forgetRestored:
+DELETE FROM deleted_entries WHERE uuid = :uuid AND uuid IN (SELECT uuid FROM entries);
+
+pillowEntryId:
+SELECT entry_id FROM pillow_ops WHERE id = :id;
 
 deleteEntry:
 DELETE FROM entries WHERE id = :id;

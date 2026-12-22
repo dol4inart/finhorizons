@@ -17,11 +17,14 @@ data class CsvRow(
     val balanceEffK: Long,
     val group: String,
     val note: String,
+    val articleUuid: String,
+    val deleted: Boolean,
+    val uuid: String,
 )
 
 object CsvIO {
     const val BOM = "\uFEFF"
-    val HEADER = listOf("Дата", "День", "Название", "Статья", "План", "Факт", "Баланс план", "Баланс факт", "Группа", "Примечание")
+    val HEADER = listOf("Дата", "День", "Название", "Статья", "План", "Факт", "Баланс план", "Баланс факт", "Группа", "Примечание", "УИДстатьи", "Удален", "УИДоперации")
 
     fun buildRows(startK: Long, entries: List<EntryView>): List<CsvRow> =
         FinanceEngine.timeline(startK, entries.map { it.entry }).map { item ->
@@ -37,6 +40,9 @@ object CsvIO {
                 balanceEffK = item.balanceEffK,
                 group = item.entry.group,
                 note = item.entry.note,
+                articleUuid = view.articleUuid,
+                deleted = false,
+                uuid = item.entry.uuid,
             )
         }
 
@@ -52,10 +58,13 @@ object CsvIO {
                     r.article,
                     Money.formatRu(r.planK),
                     r.factK?.let { Money.formatRu(it) } ?: "",
-                    Money.formatRu(r.balancePlanK),
-                    Money.formatRu(r.balanceEffK),
+                    if (r.deleted) "" else Money.formatRu(r.balancePlanK),
+                    if (r.deleted) "" else Money.formatRu(r.balanceEffK),
                     r.group,
                     r.note,
+                    r.articleUuid,
+                    if (r.deleted) "1" else "0",
+                    r.uuid,
                 ).joinToString(";", transform = ::escape),
             ).append("\r\n")
         }
@@ -83,6 +92,9 @@ object CsvIO {
                 balanceEffK = Money.parseRu(cell(7)) ?: 0L,
                 group = cell(8),
                 note = cell(9),
+                articleUuid = cell(10),
+                deleted = cell(11) == "1",
+                uuid = cell(12),
             )
         }
     }
