@@ -59,7 +59,7 @@ object DatabaseOpener {
             AppDatabase.Schema.migrate(driver, version, AppDatabase.Schema.version)
             driver.execute(null, "PRAGMA user_version = ${AppDatabase.Schema.version}", 0)
         }
-        ensurePillowSeed(driver)
+        ensureTriggersAndPillowSeed(driver)
         return AppDatabase(driver)
     }
 
@@ -119,7 +119,7 @@ END""",
     substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (random() & 3), 1) ||
     substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))"""
 
-    fun ensurePillowSeed(driver: SqlDriver) {
+    fun ensureTriggersAndPillowSeed(driver: SqlDriver) {
         for (table in listOf("articles", "entries")) {
             driver.execute(null, """CREATE TRIGGER IF NOT EXISTS ${table}_assign_uuid
                 AFTER INSERT ON $table WHEN NEW.uuid = ''

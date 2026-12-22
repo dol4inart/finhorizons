@@ -264,7 +264,7 @@ class CoreRepository(private val db: AppDatabase) {
     }
 
     fun deletePillowOp(id: Long) = transaction {
-        queries.pillowEntryId(id).executeAsOneOrNull()?.let { queries.rememberDeletion(it) }
+        queries.pillowEntryId(id).executeAsOneOrNull()?.entry_id?.let { queries.rememberDeletion(it) }
         queries.deletePillowOp(id)
     }
 

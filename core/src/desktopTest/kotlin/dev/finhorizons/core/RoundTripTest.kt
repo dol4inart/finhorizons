@@ -72,6 +72,9 @@ class RoundTripTest {
             fun insert() = repo.insertEntry(date, "Обед", aid, -100L, null, "", "", 1.0)
             val id = insert()
             val original = repo.entries().single()
+            val article = repo.articles().single { it.id == aid }
+            repo.updateArticle(article.copy(name = "Обеды"))
+            assertEquals(article.uuid, repo.entries().single().articleUuid)
             repo.setFact(id, -90L)
             repo.updateEntry(repo.entries().single().entry.copy(name = "Кафе"))
             assertEquals(original.entry.uuid, repo.entriesBetween(date, date).single().entry.uuid)
@@ -94,6 +97,8 @@ class RoundTripTest {
             assertEquals(36, uid.length)
             repo.deletePillowOp(pillow)
             assertEquals(uid, repo.queries.selectDeletedEntries().executeAsOne().uuid)
+            repo.restoreEntry(uid)
+            assertEquals(repo.pillowOps().single().entryId, repo.entries().single { it.entry.uuid == uid }.entry.id)
         } finally {
             driver.close()
         }
