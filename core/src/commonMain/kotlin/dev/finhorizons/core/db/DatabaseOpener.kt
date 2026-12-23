@@ -59,7 +59,7 @@ object DatabaseOpener {
             AppDatabase.Schema.migrate(driver, version, AppDatabase.Schema.version)
             driver.execute(null, "PRAGMA user_version = ${AppDatabase.Schema.version}", 0)
         }
-        ensurePillowSeed(driver)
+        ensureTriggersAndPillowSeed(driver)
         return AppDatabase(driver)
     }
 
@@ -114,7 +114,20 @@ BEGIN
 END""",
     )
 
-    fun ensurePillowSeed(driver: SqlDriver) {
+    // Also covers SQL inserts from the pillow trigger. Migration 5 uses the same UUID v4 layout.
+    private const val UUID_V4 = """lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' ||
+    substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (random() & 3), 1) ||
+    substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))"""
+
+    fun ensureTriggersAndPillowSeed(driver: SqlDriver) {
+        for (table in listOf("articles", "entries")) {
+            driver.execute(null, """CREATE TRIGGER IF NOT EXISTS ${table}_assign_uuid
+                AFTER INSERT ON $table WHEN NEW.uuid = ''
+                BEGIN UPDATE $table SET uuid = $UUID_V4 WHERE id = NEW.id; END""", 0)
+            driver.execute(null, """CREATE TRIGGER IF NOT EXISTS ${table}_protect_uuid
+                BEFORE UPDATE OF uuid ON $table WHEN OLD.uuid != '' AND NEW.uuid != OLD.uuid
+                BEGIN SELECT RAISE(ABORT, 'immutable uuid'); END""", 0)
+        }
         pillowSeedAndTriggers.forEach { driver.execute(null, it, 0) }
     }
 

@@ -168,7 +168,7 @@ fun FlowScreen(
                                 duration = SnackbarDuration.Long,
                             )
                             if (res == SnackbarResult.ActionPerformed) {
-                                vm.addEntry(view.entry.date, view.entry.name, view.entry.articleId, view.entry.amountK, view.entry.factK, view.entry.note, view.entry.group)
+                                vm.restoreEntry(view.entry.uuid)
                             }
                         }
                     },
@@ -541,6 +541,9 @@ fun EntryEditorDialog(vm: AppViewModel, state: EntryEditorState, onDismiss: () -
                 }
                 OutlinedTextField(value = planText, onValueChange = { planText = it }, label = { Text("${Strings.t("plan")}, ₽") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = factText, onValueChange = { factText = it }, label = { Text("${Strings.t("fact")}, ₽ (${Strings.t("fact_zero_note")})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (!sandbox && existing != null) {
+                    Text("УИД: ${existing.entry.uuid}", style = MaterialTheme.typography.bodySmall)
+                }
                 OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text(Strings.t("note")) }, modifier = Modifier.fillMaxWidth())
             }
         },

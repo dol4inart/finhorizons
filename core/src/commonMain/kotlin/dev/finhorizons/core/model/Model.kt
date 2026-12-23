@@ -23,6 +23,7 @@ data class Article(
     val critical: Boolean,
     val sortOrder: Long,
     val hidden: Boolean,
+    val uuid: String = "",
 )
 
 data class Entry(
@@ -35,6 +36,7 @@ data class Entry(
     val note: String,
     val group: String,
     val sortOrder: Double,
+    val uuid: String = "",
 )
 
 data class EntryView(
@@ -43,6 +45,7 @@ data class EntryView(
     val articleKind: ArticleKind,
     val articleTemporal: Boolean = false,
     val articleCritical: Boolean = false,
+    val articleUuid: String = "",
 )
 
 data class CheckPoint(
