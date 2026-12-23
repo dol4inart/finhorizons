@@ -83,6 +83,23 @@ class FinanceEngineTest {
         assertEquals("еда", nov.bottomPlan!!.cause)
         assertEquals(LocalDate(2026, 11, 25), nov.bottomPlan!!.date)
         assertEquals(350000L, nov.bottomEff!!.valueK)
+        assertEquals(150000L, months[1].endPlanK)
+        assertEquals(150000L, months[1].bottomPlan!!.valueK)
+    }
+
+    @Test
+    fun planStartsFromPreviousEffectiveBalanceOncePerMonth() {
+        val entries = listOf(
+            e(1, "2026-12-31", -200L, factK = 0L),
+            e(2, "2027-01-01", -100L, factK = -150L),
+            e(3, "2027-01-01", -50L),
+            e(4, "2027-01-31", 100L, factK = 200L),
+            e(5, "2027-03-05", -20L, factK = -30L),
+            e(6, "2028-03-01", -10L),
+        )
+        val timeline = FinanceEngine.timeline(1000L, entries.reversed())
+        assertEquals(listOf(800L, 900L, 850L, 950L, 980L, 960L), timeline.map { it.balancePlanK })
+        assertEquals(listOf(1000L, 850L, 800L, 1000L, 970L, 960L), timeline.map { it.balanceEffK })
     }
 
     @Test

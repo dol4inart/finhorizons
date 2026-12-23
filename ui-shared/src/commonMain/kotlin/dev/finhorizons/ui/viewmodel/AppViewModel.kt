@@ -207,14 +207,13 @@ class AppViewModel(initialRepo: CoreRepository, val platform: PlatformActions) {
         val parts = last.month.split("-")
         var y = parts[0].toInt()
         var m = parts[1].toInt()
-        var endPlan = last.endPlanK
-        var endEff = last.endEffK
+        val openingBalance = last.endEffK
         while (true) {
             m += 1
             if (m == 13) { m = 1; y += 1 }
             val key = "%04d-%02d".format(y, m)
             if (kotlinx.datetime.LocalDate(y, m, 1) > end) break
-            result += MonthSummary(key, 0, 0, 0, 0, endPlan, endEff, null, null)
+            result += MonthSummary(key, 0, 0, 0, 0, openingBalance, openingBalance, null, null)
         }
         return result
     }

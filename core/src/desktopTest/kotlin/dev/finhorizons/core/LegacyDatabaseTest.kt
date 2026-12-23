@@ -65,32 +65,32 @@ class LegacyDatabaseTest {
         assertEquals(14300000L, dec.incomePlanK)
         assertEquals(7078700L, dec.expensePlanK)
         assertEquals(7064400L, dec.expenseEffK)
-        assertEquals(8257856L, dec.endPlanK)
+        assertEquals(8034268L, dec.endPlanK)
         assertEquals(8048568L, dec.endEffK)
-        assertEquals(615256L, dec.bottomPlan!!.valueK)
+        assertEquals(391668L, dec.bottomPlan!!.valueK)
         assertEquals(405968L, dec.bottomEff!!.valueK)
         assertEquals("2026-12-04", dec.bottomEff!!.date.toString())
 
         val jan = months[2]
         assertEquals(3400000L, jan.incomePlanK)
         assertEquals(7615400L, jan.expensePlanK)
-        assertEquals(4042456L, jan.endPlanK)
+        assertEquals(3833168L, jan.endPlanK)
         assertEquals(3833168L, jan.endEffK)
-        assertEquals(2241156L, jan.bottomPlan!!.valueK)
+        assertEquals(2031868L, jan.bottomPlan!!.valueK)
         assertEquals(2031868L, jan.bottomEff!!.valueK)
 
         val feb = months[3]
         assertEquals(9400000L, feb.incomePlanK)
         assertEquals(11654700L, feb.expensePlanK)
-        assertEquals(1787756L, feb.endPlanK)
+        assertEquals(1578468L, feb.endPlanK)
         assertEquals(1578468L, feb.endEffK)
-        assertEquals(1387756L, feb.bottomPlan!!.valueK)
+        assertEquals(1178468L, feb.bottomPlan!!.valueK)
         assertEquals(1178468L, feb.bottomEff!!.valueK)
 
         val tl = FinanceEngine.timeline(settings.startBalanceK, entries.map { it.entry })
         assertEquals(1483862L, tl.first().balancePlanK)
         assertEquals(1485962L, tl.first().balanceEffK)
-        assertEquals(1787756L, tl.last().balancePlanK)
+        assertEquals(1578468L, tl.last().balancePlanK)
 
         driver.close()
     }
