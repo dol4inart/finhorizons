@@ -46,7 +46,14 @@ object FinanceEngine {
     fun timeline(startK: Long, entries: List<Entry>): List<TimelineItem> {
         var balancePlan = startK
         var balanceEff = startK
+        var previousDate: LocalDate? = null
         return entries.sortedWith(entryComparator).map { e ->
+            val previous = previousDate
+            if (previous == null || previous.year != e.date.year || previous.monthNumber != e.date.monthNumber) {
+                // Use the opening balance before applying the first operation of the month.
+                balancePlan = balanceEff
+            }
+            previousDate = e.date
             balancePlan += e.amountK
             balanceEff += effectiveK(e)
             TimelineItem(e, balancePlan, balanceEff)
